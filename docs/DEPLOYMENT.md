@@ -94,8 +94,8 @@ In the **Environment Variables** section, configure:
 | `ADMIN_PASSWORD_HASH` | *(bcrypt hash)* | Generate locally with `python backend/scripts/hash_password.py` and paste the hash as-is. There are no default credentials; leaving this empty disables the account. |
 | `REVIEWER_USERNAME` / `REVIEWER_PASSWORD_HASH` | *(optional)* | Faculty reviewer account (can upload, review and commit extractions, but cannot edit courses). |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` (default) | Lifetime of faculty access tokens. |
-| `OLLAMA_BASE_URL` | *(blank on Vercel)* | Local language model for MIS extraction (CF-232). Vercel cannot host Ollama, so leave it blank there: uploads end `FAILED` with a clear message and everything else works. |
-| `OLLAMA_MODEL` | `qwen2.5:7b-instruct` (default) | Model that must be pulled in that Ollama. |
+| `GEMINI_API_KEY` | *(Google AI Studio key)* | Enables MIS extraction (CF-232). While blank, uploads end `FAILED` with a clear message and everything else works. Syllabus text is sent to Google, so check your plan's data-use terms. |
+| `GEMINI_MODEL` | *(a current model name from AI Studio)* | Required together with the key. There is no default because Google retires model names; an unknown name fails the pre-flight check with "the configured language model does not exist". |
 | `CORS_ORIGINS` | `https://*.pages.dev,http://localhost:5173` | Allowed CORS origins (Cloudflare Pages domains are also allowed via regex). |
 
 ### Step 4: Deploy and Verify
@@ -110,18 +110,17 @@ In the **Environment Variables** section, configure:
    # Returns list of available engineering degree summaries
    ```
 
-### Step 5: MIS Extraction (needs a non-serverless backend)
+### Step 5: MIS Extraction
 
-Document extraction (CF-231 to CF-235) needs Ollama, the Tesseract binary and Python libraries that the Vercel function does not install (they are in `backend/requirements.txt`, not in the root `requirements.txt`). On Vercel the rest of the API is unaffected and every upload ends `FAILED` with "Automatic extraction is not available on this server". If the Vercel **Root Directory** is `backend`, the full `backend/requirements.txt` is installed, but there is still no Ollama.
+Extraction (CF-231 to CF-235) calls the Gemini API, so it needs no local model or GPU. Set `GEMINI_API_KEY` and `GEMINI_MODEL`, and apply migration `0003_extraction_jobs_table` first (Section 1, Step 4).
 
-Run extraction with Docker Compose, whose backend image includes Tesseract:
+The recommended place to run it is Docker Compose. The backend image includes the Tesseract binary used for scanned PDFs, and compose passes the Gemini and admin-login settings through from your local environment file:
 
 ```powershell
-docker compose --profile sprint2 up -d
-docker compose exec ollama ollama pull qwen2.5:7b-instruct
+docker compose up -d
 ```
 
-The backend container must receive `OLLAMA_BASE_URL=http://ollama:11434` (CF-221). Jobs are stored in `extraction_jobs`, so apply migration `0003_extraction_jobs_table` first (Section 1, Step 4).
+Vercel is **not verified** for extraction. The backend processes each upload in a FastAPI background task after the HTTP response, which a serverless function may not be allowed to finish. Vercel also caps request bodies at about 4.5 MB (the upload limit is 15 MB), and its install uses the root `requirements.txt`, which lacks the extraction libraries (they are in `backend/requirements.txt`; with Root Directory set to `backend` the full file is installed, but there is no Tesseract). Until that is tested, treat Vercel as serving the student app and the course editor only.
 
 ---
 
@@ -164,13 +163,13 @@ Under **Environment Variables (Advanced)**, add:
 
 Once both services are deployed:
 1. Open `https://<your-project>.pages.dev`.
-2. Verify that the constellation canvas renders with Skyrim skill tree aesthetics and 8-semester swimlane headers.
+2. Verify that the curriculum canvas renders with the 8-semester layout (and the semester list on a phone-width window).
 3. Test vertical scrolling: confirm that the canvas stops cleanly above Semester 1 and below Semester 8 without drifting into the void.
 4. Toggle between Computer Engineering and Electrical Engineering to verify theme switching (`data-department="ce"` frost blue / `data-department="ee"` dwemer amber).
 5. Open a course module drawer: verify syllabus objectives, contact hours, and prerequisite dependencies.
 6. Click **PDF Export**: confirm that client-side rendering compiles your academic plan cleanly.
 7. Faculty API check: `POST /api/v1/auth/login` with the admin credentials returns an `accessToken`; `GET /api/v1/auth/me` with `Authorization: Bearer <token>` returns the admin identity; the same call without a token returns 401. `GET /api/programs` must still work with no token.
-8. Course edits are saved to PostgreSQL, but the student canvas currently loads the bundled catalog files, so edits do not appear for students until the read path moves to the database (see `plans/Didula_Sprint2.md` section 6).
+8. Course edits are saved to PostgreSQL, but the student canvas currently loads the bundled catalog files, so edits do not appear for students until the read path moves to the database (see `docs/SYSTEM_STATE.md`, section 4).
 
 ---
 

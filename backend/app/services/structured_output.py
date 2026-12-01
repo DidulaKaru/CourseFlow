@@ -1,7 +1,7 @@
 """Schema-constrained answers from the language model (CF-233).
 
-Two layers guarantee valid output: Ollama restricts decoding to the model's JSON schema, and Instructor validates
-the answer with Pydantic and asks again with the validation errors when a rule the grammar cannot express fails.
+Two layers guarantee valid output: Gemini constrains the answer to the model's JSON schema, and Instructor validates
+the answer with Pydantic and asks again with the validation errors when a rule the schema cannot express fails.
 """
 
 import logging

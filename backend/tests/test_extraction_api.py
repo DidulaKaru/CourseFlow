@@ -33,7 +33,7 @@ MODEL_UNAVAILABLE = "Automatic extraction is not available on this server."
 
 
 # ==========================================
-# Offline guarantees and the mocked Ollama client
+# Offline guarantees and the mocked language model client
 # ==========================================
 
 
@@ -48,7 +48,7 @@ def forbid_network(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(socket, "create_connection", refuse)
 
 
-class FakeOllama:
+class FakeLLM:
     """Replays prepared model answers, records the prompts, and notes every job status it saw while "thinking"."""
 
     def __init__(self, session_factory: sessionmaker[Session], *answers: str | dict[str, Any] | Exception) -> None:
@@ -74,9 +74,9 @@ class FakeOllama:
 
 
 @pytest.fixture
-def ollama(session_factory: sessionmaker[Session]) -> Generator[FakeOllama, None, None]:
+def llm(session_factory: sessionmaker[Session]) -> Generator[FakeLLM, None, None]:
     """The mocked model. Tests replace ``answers`` before uploading."""
-    fake = FakeOllama(session_factory)
+    fake = FakeLLM(session_factory)
     app.dependency_overrides[get_llm_client] = lambda: fake
     try:
         yield fake
@@ -186,9 +186,9 @@ def poll(client: TestClient, headers: dict[str, str], job_id: str) -> dict[str, 
 
 
 def test_valid_pdf_upload_is_accepted_with_a_job_id(
-    db_client: TestClient, admin_headers: dict[str, str], ollama: FakeOllama
+    db_client: TestClient, admin_headers: dict[str, str], llm: FakeLLM
 ):
-    ollama.answers = [model_answer()]
+    llm.answers = [model_answer()]
 
     response = upload(db_client, admin_headers, syllabus_pdf())
 
@@ -210,17 +210,17 @@ def test_valid_pdf_upload_is_accepted_with_a_job_id(
 )
 def test_unsupported_file_types_return_400_and_never_reach_the_model(
     filename: str, content_type: str, content: bytes, db_client: TestClient, admin_headers: dict[str, str],
-    ollama: FakeOllama, db_session: Session,
+    llm: FakeLLM, db_session: Session,
 ):
     response = upload(db_client, admin_headers, content, content_type, filename)
 
     assert response.status_code == 400
     assert db_session.scalar(select(ExtractionJobRecord.id)) is None
-    assert ollama.prompts == []
+    assert llm.prompts == []
 
 
 def test_files_over_15_mb_return_413_and_never_reach_the_model(
-    db_client: TestClient, admin_headers: dict[str, str], ollama: FakeOllama, db_session: Session
+    db_client: TestClient, admin_headers: dict[str, str], llm: FakeLLM, db_session: Session
 ):
     pdf = syllabus_pdf()
     oversized = pdf + b"0" * (MAX_UPLOAD_BYTES + 1 - len(pdf))
@@ -229,7 +229,7 @@ def test_files_over_15_mb_return_413_and_never_reach_the_model(
 
     assert response.status_code == 413
     assert db_session.scalar(select(ExtractionJobRecord.id)) is None
-    assert ollama.prompts == []
+    assert llm.prompts == []
 
 
 # ==========================================
@@ -238,14 +238,14 @@ def test_files_over_15_mb_return_413_and_never_reach_the_model(
 
 
 def test_job_progresses_from_pending_through_processing_to_extracted(
-    db_client: TestClient, admin_headers: dict[str, str], ollama: FakeOllama
+    db_client: TestClient, admin_headers: dict[str, str], llm: FakeLLM
 ):
-    ollama.answers = [model_answer()]
+    llm.answers = [model_answer()]
 
     created = upload(db_client, admin_headers, syllabus_pdf()).json()["data"]
 
     assert created["status"] == "PENDING"  # What the upload response reports.
-    assert ollama.statuses_while_answering == [["PROCESSING"]]  # What the model run observed.
+    assert llm.statuses_while_answering == [["PROCESSING"]]  # What the model run observed.
     job = poll(db_client, admin_headers, created["jobId"])
     assert job["status"] == "EXTRACTED"
     assert job["errorMessage"] is None
@@ -256,11 +256,11 @@ def test_job_progresses_from_pending_through_processing_to_extracted(
     scores = job["confidenceScores"]
     assert scores.keys() == job["extractedData"].keys()
     assert all(0.0 <= score <= 1.0 for score in scores.values())
-    assert "CE5901" in ollama.prompts[0][-1]["content"]  # The parsed PDF text reached the model.
+    assert "CE5901" in llm.prompts[0][-1]["content"]  # The parsed PDF text reached the model.
 
 
 def test_unknown_job_returns_404_for_polling_and_commit(
-    db_client: TestClient, admin_headers: dict[str, str], ollama: FakeOllama
+    db_client: TestClient, admin_headers: dict[str, str], llm: FakeLLM
 ):
     missing = "00000000-0000-4000-8000-000000000000"
 
@@ -269,9 +269,9 @@ def test_unknown_job_returns_404_for_polling_and_commit(
 
 
 def test_uploading_the_same_pdf_twice_reuses_the_job_and_asks_the_model_once(
-    db_client: TestClient, admin_headers: dict[str, str], ollama: FakeOllama
+    db_client: TestClient, admin_headers: dict[str, str], llm: FakeLLM
 ):
-    ollama.answers = [model_answer()]
+    llm.answers = [model_answer()]
     pdf = syllabus_pdf()
     first = upload(db_client, admin_headers, pdf)
 
@@ -279,7 +279,7 @@ def test_uploading_the_same_pdf_twice_reuses_the_job_and_asks_the_model_once(
 
     assert (first.status_code, second.status_code) == (202, 200)
     assert second.json()["data"]["jobId"] == first.json()["data"]["jobId"]
-    assert len(ollama.prompts) == 1
+    assert len(llm.prompts) == 1
 
 
 # ==========================================
@@ -288,11 +288,11 @@ def test_uploading_the_same_pdf_twice_reuses_the_job_and_asks_the_model_once(
 
 
 def test_extracted_course_is_committed_with_its_prerequisite_rule_and_credit_distribution(
-    seeded: Session, db_client: TestClient, admin_headers: dict[str, str], ollama: FakeOllama
+    seeded: Session, db_client: TestClient, admin_headers: dict[str, str], llm: FakeLLM
 ):
     first, second = catalog_ids(seeded)[:2]
     rule = {"type": "AND", "children": [{"type": "COURSE", "courseId": first}, {"type": "COURSE", "courseId": second}]}
-    ollama.answers = [model_answer(prerequisiteText=f"{first} and {second}"), {"rule": rule}]
+    llm.answers = [model_answer(prerequisiteText=f"{first} and {second}"), {"rule": rule}]
     job_id = upload(db_client, admin_headers, syllabus_pdf(f"Prerequisites: {first} and {second}")).json()["data"][
         "jobId"
     ]
@@ -318,9 +318,9 @@ def test_extracted_course_is_committed_with_its_prerequisite_rule_and_credit_dis
 
 
 def test_committing_an_already_committed_job_returns_409(
-    seeded: Session, db_client: TestClient, admin_headers: dict[str, str], ollama: FakeOllama
+    seeded: Session, db_client: TestClient, admin_headers: dict[str, str], llm: FakeLLM
 ):
-    ollama.answers = [model_answer()]
+    llm.answers = [model_answer()]
     job_id = upload(db_client, admin_headers, syllabus_pdf()).json()["data"]["jobId"]
     review = review_from(poll(db_client, admin_headers, job_id)["extractedData"])
     assert db_client.post(COMMIT_URL.format(job_id), json=review, headers=admin_headers).status_code == 200
@@ -332,9 +332,9 @@ def test_committing_an_already_committed_job_returns_409(
 
 
 def test_two_semester_capstone_commits_a_split_credit_distribution(
-    seeded: Session, db_client: TestClient, reviewer_headers: dict[str, str], ollama: FakeOllama
+    seeded: Session, db_client: TestClient, reviewer_headers: dict[str, str], llm: FakeLLM
 ):
-    ollama.answers = [
+    llm.answers = [
         model_answer(
             code="CE5990", title="Final Year Capstone Project", totalCredits=6, durationSemesters=2,
             courseType="CAPSTONE", recommendedSemester=7,
@@ -371,9 +371,9 @@ def test_two_semester_capstone_commits_a_split_credit_distribution(
 
 
 def test_unavailable_model_fails_the_job_with_a_readable_message(
-    seeded: Session, db_client: TestClient, admin_headers: dict[str, str], ollama: FakeOllama
+    seeded: Session, db_client: TestClient, admin_headers: dict[str, str], llm: FakeLLM
 ):
-    ollama.unavailable = True
+    llm.unavailable = True
 
     response = upload(db_client, admin_headers, syllabus_pdf())
 
@@ -388,9 +388,9 @@ def test_unavailable_model_fails_the_job_with_a_readable_message(
 
 
 def test_unreadable_model_output_fails_the_job_instead_of_crashing(
-    db_client: TestClient, admin_headers: dict[str, str], ollama: FakeOllama
+    db_client: TestClient, admin_headers: dict[str, str], llm: FakeLLM
 ):
-    ollama.answers = ["this is not json"] * 10
+    llm.answers = ["this is not json"] * 10
 
     response = upload(db_client, admin_headers, syllabus_pdf())
 
@@ -401,7 +401,7 @@ def test_unreadable_model_output_fails_the_job_instead_of_crashing(
 
 
 def test_corrupted_pdf_fails_the_job_without_asking_the_model(
-    db_client: TestClient, admin_headers: dict[str, str], ollama: FakeOllama
+    db_client: TestClient, admin_headers: dict[str, str], llm: FakeLLM
 ):
     truncated = syllabus_pdf()[:200]  # Valid %PDF header, damaged body.
 
@@ -411,7 +411,7 @@ def test_corrupted_pdf_fails_the_job_without_asking_the_model(
     job = poll(db_client, admin_headers, response.json()["data"]["jobId"])
     assert job["status"] == "FAILED"
     assert job["errorMessage"]
-    assert ollama.prompts == []
+    assert llm.prompts == []
 
 
 # ==========================================

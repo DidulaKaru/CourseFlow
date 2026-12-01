@@ -1,10 +1,9 @@
-"""Client for the local Ollama runtime serving the extraction model (CF-232).
+"""Client for the Gemini API serving the extraction model (CF-232).
 
 ``get_llm_client`` is a FastAPI dependency returning anything that satisfies ``LLMClient``; tests (CF-222) replace
-it through ``app.dependency_overrides`` with a deterministic mock, so no network or GPU is needed.
+it through ``app.dependency_overrides`` with a deterministic mock, so no network or API key is needed.
 """
 
-import json
 import logging
 import time
 from dataclasses import dataclass
@@ -19,13 +18,13 @@ logger = logging.getLogger(__name__)
 
 ChatMessage = dict[str, str]
 
-# Room for the prompt, the few-shot examples and the answer; must stay above what extraction_prompts sends.
-_CONTEXT_TOKENS = 12_288
-_MAX_ANSWER_TOKENS = 2_048
-# CPU-only machines may evaluate a long prompt for minutes before the first token.
-_CHAT_TIMEOUT = httpx.Timeout(10.0, read=300.0)
-_HEALTH_TIMEOUT = httpx.Timeout(5.0)
-_NANOSECONDS = 1_000_000_000
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+# Gemini's thinking models spend part of this budget before the JSON starts, so it is well above the answer size.
+_MAX_ANSWER_TOKENS = 8_192
+_CHAT_TIMEOUT = httpx.Timeout(10.0, read=120.0)
+_HEALTH_TIMEOUT = httpx.Timeout(5.0, read=10.0)
+_LOGGED_ERROR_CHARS = 300
+_NOT_AVAILABLE = "Automatic extraction is not available on this server"
 
 
 class LLMError(ExtractionError):
@@ -33,18 +32,16 @@ class LLMError(ExtractionError):
 
 
 class LLMUnavailableError(LLMError):
-    """The language model runtime or the model itself is not available on this server."""
+    """The language model is not configured or cannot be reached from this server."""
 
 
 @dataclass(frozen=True)
 class LLMTelemetry:
-    """Cost and speed of one completion, as measured by Ollama (first token is wall-clock time)."""
+    """Cost and speed of one completion (``seconds`` is wall-clock time for the whole request)."""
 
     prompt_tokens: int = 0
     completion_tokens: int = 0
-    prompt_eval_seconds: float = 0.0
-    first_token_seconds: float = 0.0
-    tokens_per_second: float = 0.0
+    seconds: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -67,110 +64,136 @@ class LLMClient(Protocol):
         ...
 
 
-def _telemetry(final_chunk: dict[str, Any], first_token_seconds: float) -> LLMTelemetry:
-    completion_tokens = final_chunk.get("eval_count", 0)
-    generation_seconds = final_chunk.get("eval_duration", 0) / _NANOSECONDS
-    return LLMTelemetry(
-        prompt_tokens=final_chunk.get("prompt_eval_count", 0),
-        completion_tokens=completion_tokens,
-        prompt_eval_seconds=final_chunk.get("prompt_eval_duration", 0) / _NANOSECONDS,
-        first_token_seconds=first_token_seconds,
-        tokens_per_second=completion_tokens / generation_seconds if generation_seconds else 0.0,
-    )
+def _request_body(messages: list[ChatMessage], json_schema: dict[str, Any]) -> dict[str, Any]:
+    """Map chat messages onto Gemini's request: system text is an instruction, assistant turns are ``model``."""
+    system = [{"text": message["content"]} for message in messages if message["role"] == "system"]
+    contents = [
+        {"role": "model" if message["role"] == "assistant" else "user", "parts": [{"text": message["content"]}]}
+        for message in messages
+        if message["role"] != "system"
+    ]
+    body: dict[str, Any] = {
+        "contents": contents,
+        "generationConfig": {
+            "temperature": 0,
+            "maxOutputTokens": _MAX_ANSWER_TOKENS,
+            "responseMimeType": "application/json",
+            "responseJsonSchema": json_schema,
+        },
+    }
+    if system:
+        body["systemInstruction"] = {"parts": system}
+    return body
 
 
-class OllamaClient:
-    """``LLMClient`` over Ollama's native HTTP API, which reports token counts and timings."""
+def _error_message(response: httpx.Response) -> str:
+    """Gemini's own explanation of a rejected request (never contains the API key), shortened for the log."""
+    try:
+        return str(response.json()["error"]["message"])[:_LOGGED_ERROR_CHARS]
+    except (ValueError, KeyError, TypeError):
+        return ""
 
-    def __init__(self, base_url: str, model: str, *, transport: httpx.AsyncBaseTransport | None = None) -> None:
-        self._base_url = base_url
+
+class GeminiClient:
+    """``LLMClient`` over the Gemini ``generateContent`` REST API."""
+
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        *,
+        base_url: str = GEMINI_BASE_URL,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self._api_key = api_key
         self._model = model
+        self._base_url = base_url
         self._transport = transport
 
     def _http(self, timeout: httpx.Timeout) -> httpx.AsyncClient:
-        if not self._base_url:
-            raise LLMUnavailableError("Automatic extraction is not available on this server.")
-        return httpx.AsyncClient(base_url=self._base_url, timeout=timeout, transport=self._transport)
+        if not self._api_key or not self._model:
+            raise LLMUnavailableError(f"{_NOT_AVAILABLE}.")
+        return httpx.AsyncClient(
+            base_url=self._base_url,
+            headers={"x-goog-api-key": self._api_key},
+            timeout=timeout,
+            transport=self._transport,
+        )
 
     async def check_health(self) -> None:
-        """Verify that Ollama answers and the configured model has been pulled."""
+        """Verify that the API key is accepted and the configured model exists."""
         try:
             async with self._http(_HEALTH_TIMEOUT) as http:
-                response = await http.get("/api/tags")
-                response.raise_for_status()
-                models = {model.get("name") for model in response.json().get("models", [])}
-        except (httpx.HTTPError, httpx.InvalidURL, ValueError, AttributeError) as error:
-            logger.warning("Ollama health check failed: %s", type(error).__name__)
-            raise LLMUnavailableError(
-                "Automatic extraction is not available on this server: the language model is not running."
-            ) from error
-        # Ollama lists an untagged model as "<name>:latest".
-        if not models & {self._model, f"{self._model}:latest"}:
-            logger.warning("Ollama model %s is not pulled", self._model)
-            raise LLMUnavailableError(
-                "Automatic extraction is not available on this server: the language model is not installed."
-            )
+                response = await http.get(f"/models/{self._model}")
+        except (httpx.HTTPError, httpx.InvalidURL) as error:
+            logger.warning("Gemini health check failed: %s", type(error).__name__)
+            raise LLMUnavailableError(f"{_NOT_AVAILABLE}: the language model could not be reached.") from error
+        if response.status_code == httpx.codes.NOT_FOUND:
+            logger.warning("Gemini model %s was not found", self._model)
+            raise LLMUnavailableError(f"{_NOT_AVAILABLE}: the configured language model does not exist.")
+        if response.is_error:
+            logger.warning("Gemini health check rejected: %d %s", response.status_code, _error_message(response))
+            raise LLMUnavailableError(f"{_NOT_AVAILABLE}: the language model rejected the server's credentials.")
 
     async def chat(self, messages: list[ChatMessage], *, json_schema: dict[str, Any]) -> LLMCompletion:
-        """Stream one deterministic completion whose tokens are constrained to ``json_schema``."""
-        payload = {
-            "model": self._model,
-            "messages": messages,
-            "stream": True,
-            "format": json_schema,
-            "options": {
-                "temperature": 0,
-                "seed": 0,
-                "num_ctx": _CONTEXT_TOKENS,
-                "num_predict": _MAX_ANSWER_TOKENS,
-            },
-        }
-        # Started before the request: Ollama sends no headers until the prompt has been evaluated.
+        """Return one deterministic completion constrained to ``json_schema``."""
         started = time.perf_counter()
         try:
-            async with self._http(_CHAT_TIMEOUT) as http, http.stream("POST", "/api/chat", json=payload) as response:
-                response.raise_for_status()
-                completion = await self._collect(response, started)
+            async with self._http(_CHAT_TIMEOUT) as http:
+                response = await http.post(
+                    f"/models/{self._model}:generateContent", json=_request_body(messages, json_schema)
+                )
         except httpx.TimeoutException as error:
             raise LLMError("The language model took too long to answer. Try again later.") from error
-        except (httpx.HTTPError, httpx.InvalidURL, ValueError) as error:
-            logger.warning("Ollama chat failed: %s", type(error).__name__)
+        except (httpx.HTTPError, httpx.InvalidURL) as error:
+            logger.warning("Gemini chat failed: %s", type(error).__name__)
             raise LLMError("The language model could not process the document. Try again later.") from error
 
+        completion = self._read_answer(response, time.perf_counter() - started)
         telemetry = completion.telemetry
         logger.info(
-            "Ollama %s: prompt_tokens=%d completion_tokens=%d prompt_eval=%.2fs first_token=%.2fs speed=%.1f tokens/s",
+            "Gemini %s: prompt_tokens=%d completion_tokens=%d seconds=%.2f",
             self._model,
             telemetry.prompt_tokens,
             telemetry.completion_tokens,
-            telemetry.prompt_eval_seconds,
-            telemetry.first_token_seconds,
-            telemetry.tokens_per_second,
+            telemetry.seconds,
         )
         return completion
 
     @staticmethod
-    async def _collect(response: httpx.Response, started: float) -> LLMCompletion:
-        """Join a newline-delimited JSON stream into one answer."""
-        first_token_seconds: float | None = None
-        parts: list[str] = []
-        async for line in response.aiter_lines():
-            if not line.strip():
-                continue
-            chunk = json.loads(line)
-            if "error" in chunk:
-                raise ValueError("Ollama reported an error mid-stream")
-            content = chunk.get("message", {}).get("content", "")
-            if content and first_token_seconds is None:
-                first_token_seconds = time.perf_counter() - started
-            parts.append(content)
-            if chunk.get("done"):
-                if chunk.get("done_reason") == "length":
-                    raise LLMError("The document is too long for the language model to summarize reliably.")
-                return LLMCompletion("".join(parts), _telemetry(chunk, first_token_seconds or 0.0))
-        raise ValueError("Ollama closed the stream before finishing")
+    def _read_answer(response: httpx.Response, seconds: float) -> LLMCompletion:
+        if response.status_code == httpx.codes.TOO_MANY_REQUESTS:
+            raise LLMError("The language model is busy right now. Try again in a minute.")
+        if response.is_error:
+            # A 400 here usually means Gemini rejected the request or schema; its message says which.
+            logger.warning("Gemini rejected the request: %d %s", response.status_code, _error_message(response))
+            raise LLMError("The language model could not process the document. Try again later.")
+        try:
+            body = response.json()
+            candidate = body["candidates"][0]
+            # A model that spends its whole token budget thinking finishes with MAX_TOKENS and no parts at all.
+            text = "".join(part.get("text", "") for part in candidate.get("content", {}).get("parts", []))
+            finish_reason = candidate.get("finishReason", "STOP")
+            usage = body.get("usageMetadata", {})
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
+            # No candidate also covers a prompt blocked by Gemini's safety filters.
+            logger.warning("Gemini returned no usable answer: %s", type(error).__name__)
+            raise LLMError("The language model could not process the document. Try again later.") from error
+        if finish_reason == "MAX_TOKENS":
+            raise LLMError("The document is too long for the language model to summarize reliably.")
+        if finish_reason != "STOP" or not text.strip():
+            logger.warning("Gemini stopped with finishReason=%s", finish_reason)
+            raise LLMError("The language model could not process the document. Try again later.")
+        return LLMCompletion(
+            text,
+            LLMTelemetry(
+                prompt_tokens=usage.get("promptTokenCount", 0),
+                completion_tokens=usage.get("candidatesTokenCount", 0),
+                seconds=seconds,
+            ),
+        )
 
 
 def get_llm_client() -> LLMClient:
-    """FastAPI dependency providing the extraction model. A blank ``OLLAMA_BASE_URL`` disables extraction."""
-    return OllamaClient(settings.OLLAMA_BASE_URL, settings.OLLAMA_MODEL)
+    """FastAPI dependency providing the extraction model. A blank ``GEMINI_API_KEY`` disables extraction."""
+    return GeminiClient(settings.GEMINI_API_KEY, settings.GEMINI_MODEL)
