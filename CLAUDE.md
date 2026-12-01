@@ -20,7 +20,7 @@ npm run dev               # frontend only; Vite proxies /api -> localhost:8000
 npm run backend           # backend only (uvicorn --app-dir backend)
 python backend/scripts/hash_password.py   # bcrypt hash for ADMIN_PASSWORD_HASH / REVIEWER_PASSWORD_HASH
 cd backend; python -m alembic upgrade head  # apply migrations (an old seed_db-only DB needs `alembic stamp 0001_initial_curriculum_tables` first)
-docker compose up db      # local Postgres+pgvector (add --profile sprint2 for Ollama)
+docker compose up db      # local Postgres+pgvector (MIS extraction also needs GEMINI_API_KEY and GEMINI_MODEL)
 
 # Quality gate — all must pass before commit (agents.md §5)
 npm run typecheck         # tsc -b
@@ -105,7 +105,7 @@ Each slice has a `CONTEXT.md` with deeper detail. Several of those files describ
 
 ## UI design (friendly, light, mobile-first)
 
-[design-philosophy.md](design-philosophy.md) is the design system, and `/courseflow-ui` is the working summary. The earlier Skyrim / constellation / dark-glass theme is **retired**: it was judged too hostile. Where `plans/`, `docs/` or older tickets ask for Skyrim styling (obsidian glass, Cinzel, glowing beams, diamond pips), follow design-philosophy.md instead and mention the conflict.
+[design-philosophy.md](design-philosophy.md) is the design system, and `/courseflow-ui` is the working summary. The earlier Skyrim / constellation / dark-glass theme is **retired**: it was judged too hostile. Where `docs/` or older tickets ask for Skyrim styling (obsidian glass, Cinzel, glowing beams, diamond pips), follow design-philosophy.md instead and mention the conflict.
 
 - **Phone first.** Design at 375px (minimum 320px), then enhance for desktop. Most students use phones. Below 768px the semester list (`SemesterFeed`) is the default, and details open in a bottom sheet.
 - **Mobile rules.** Touch targets are at least 44px, body text 16px, nothing below 12px, no horizontal scroll and no hover-only affordances. Primary actions sit in the thumb zone, with safe-area insets. Use `min-h-dvh`, not `h-screen`. Never disable pinch zoom.
@@ -158,4 +158,4 @@ If a guardrail blocks you, fix the cause. Never work around it (with a shell edi
 
 ## Other docs
 
-`README.md` covers the product vision. `docs/ARCHITECTURE.md`, `docs/DEPLOYMENT.md` and `docs/SYSTEM_STATE.md` cover the sprint ledger and settled decisions. ADRs are in `docs/adr/`, and per-member sprint plans are in `plans/`.
+`README.md` covers the product vision. `docs/SYSTEM_STATE.md` is the living status, remaining-work list and settled decisions (update it in the PR that changes the state). `docs/ARCHITECTURE.md` is the technical spec, `docs/DEPLOYMENT.md` the deploy runbook, and ADRs are in `docs/adr/`. The per-member sprint plans in `plans/` are historical and not maintained; do not treat them as requirements.

@@ -104,7 +104,7 @@ Existing components still carry the legacy theme. `scripts/check_invariants.py` 
 1. **Zero-Login Student Mode (Local-First):**
    - Students do not authenticate.
    - All planner state (`selectedElectiveIds`, `completedCourseIds`, `failedCourseIds`) persists in `localStorage` via Zustand middleware.
-   - All store updates must support versioned migrations (`version: 1`, `migrate()`).
+   - All store updates must support versioned migrations (currently `version: 2`; bump it and add a `migrate()` branch).
    - Plan portability is handled via JSON import/export.
    - The faculty admin API is the only authenticated surface (ADR-002). Never add an auth dependency to `/programs` or `/plans`, and never send the admin token from student code paths.
 

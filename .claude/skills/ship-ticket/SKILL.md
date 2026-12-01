@@ -9,7 +9,7 @@ The project is built mostly by agents with little human review, so this workflow
 
 ## 1. Orient (before touching code)
 
-1. Find the ticket in `plans/*_Sprint*.md` and `docs/SYSTEM_STATE.md`. Restate its acceptance criteria as a checklist. If a criterion is ambiguous and the code doesn't settle it, ask instead of guessing.
+1. Find the ticket in `docs/SYSTEM_STATE.md` (section 3 lists the remaining work). Restate its acceptance criteria as a checklist. If a criterion is ambiguous and the code doesn't settle it, ask instead of guessing.
 2. Read the `CONTEXT.md` of every slice you will touch, and check its claims against the code. Several of these files describe the old 280px-column layout.
 3. Run `git log --oneline -15 -- <paths you will touch>` and read the commits that fixed bugs there. Each of those fixes is a contract you must not undo.
 4. Get a baseline and record it:

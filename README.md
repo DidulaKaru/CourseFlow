@@ -82,7 +82,7 @@ CourseFlow formalizes curriculum planning by treating an academic degree program
 | **Primary Database** | PostgreSQL with pgvector | Unified ACID relational storage, `JSONB` for AST trees, and vector embeddings. |
 | **Graph Mathematics Engine** | NetworkX & TypeScript | In-memory cycle detection, Kahn's topological sort, and critical path analysis. |
 | **Document Ingestion** | pdfplumber, DocTR / Tesseract | Deterministic PDF tabular parsing with OCR fallback for scanned syllabi. |
-| **Local SLM & Extraction** | Qwen 2.5 7B / Phi-3.5-mini via Instructor | Grammar-guided structured extraction converting syllabus text to AST JSON. |
+| **LLM Extraction** | Gemini API + Instructor | Schema-constrained extraction converting syllabus text to course fields and AST JSON. |
 
 ---
 
@@ -94,18 +94,9 @@ CourseFlow uses an agent-centric, context-sliced directory structure separating 
 courseflow/
 ├── .github/workflows/ci.yml       # Automated Typecheck, Lint, Test & Build gate
 ├── docs/                          # Durable architectural documentation
-│   ├── SYSTEM_STATE.md            # Live sprint ledger and system invariants
+│   ├── SYSTEM_STATE.md            # Living status, roadmap and settled decisions
 │   ├── adr/                       # Architectural Decision Records (ADR-001, ADR-002)
 │   └── ARCHITECTURE.md            # Master architecture & technical specification
-├── plans/                         # Sprint phase-by-phase implementation plans
-│   ├── Didula_Sprint1.md          # Lead Architect & Backend Developer (Sprint 1)
-│   ├── Malsha_Sprint1.md          # Frontend & Documentation Lead (Sprint 1)
-│   ├── Ishani_Sprint1.md          # QA & DevOps Lead (Sprint 1)
-│   ├── Anuththara_Sprint1.md      # Database & AI Engineering Lead (Sprint 1)
-│   ├── Didula_Sprint2.md          # Lead Architect & Backend Developer (Sprint 2)
-│   ├── Malsha_Sprint2.md          # Frontend & Documentation Lead (Sprint 2)
-│   ├── Ishani_Sprint2.md          # QA & DevOps Lead (Sprint 2)
-│   └── Anuththara_Sprint2.md      # Database & AI Engineering Lead (Sprint 2)
 ├── backend/                       # Python FastAPI Backend Service
 │   ├── CONTEXT.md
 │   ├── app/                       # FastAPI application (main, core/security, api, models, schemas, services)
@@ -136,25 +127,15 @@ courseflow/
 │           ├── CONTEXT.md
 │           ├── mock_course.json   # Day-1 component development mock
 │           └── programs/          # Standardized JSON curricula for degrees
-├── guide.md                       # Operational developer rulebook & Git guidelines
+├── CLAUDE.md / agents.md          # Operating rules for contributors and coding agents
+├── design-philosophy.md           # UI design system
 ├── package.json                   # Root monorepo workspace orchestrator
 └── README.md
 ```
 
 ---
 
-## 5. Team Task Allocation & Roles
-
-| Member | Official Role | Core Ownership Domains | Tech Stack | Sprint 1 Jira Tasks (Story Points) |
-| :--- | :--- | :--- | :--- | :--- |
-| **Didula** | Lead Architect & Backend Developer | System architecture, FastAPI REST API, graph algorithms (DFS cycle detection, Kahn's sort, Critical Path), AST evaluation engine, contract sync, PR code review & merge governance. | Python (FastAPI), NetworkX, Pydantic, TypeScript, Git | **CF-101 – CF-105** (23 SP - Completed [x]) |
-| **Malsha** | Frontend & Documentation Specialist | React Flow canvas visualizer, custom Tailwind CourseNode cards, 8-semester swimlane headers, module details drawer, client-side PDF export, Jira board management, Confluence/Markdown documentation. | React 18, TypeScript, Tailwind CSS v4, @xyflow/react, Zustand, @react-pdf/renderer | **CF-111 – CF-117** (31 SP) |
-| **Ishani** | QA & DevOps Engineer | Docker containerization, local development stack orchestration, GitHub Actions CI/CD workflows, automated testing suites (Pytest, Vitest/Playwright), pre-commit gates, code coverage reports. | Docker, GitHub Actions, Pytest, Vitest, Ruff, Husky | **CF-121 – CF-125** (23 SP) |
-| **Anuththara** | Database & AI Engineer | PostgreSQL schema design, Alembic migrations, initial 2-degree program seed data, pdfplumber syllabus parsing, local Ollama runtime (Qwen 2.5 7B), Instructor grammar-guided AST extraction. | PostgreSQL, pgvector, SQLAlchemy, Alembic, pdfplumber, Ollama, Instructor | **CF-131 – CF-135** (21 SP - Completed [x]) |
-
----
-
-## 6. Getting Started
+## 5. Getting Started
 
 ### Prerequisites
 
@@ -195,7 +176,7 @@ powershell -File backend/scripts/start_db.ps1
 cd backend && python scripts/seed_db.py
 ```
 
-### Faculty Admin Login (Sprint 2)
+### Faculty Admin Login
 
 Admin endpoints (`/api/v1/auth/*`, `/api/v1/courses/*`) need a faculty account. There are no default credentials; accounts come from environment variables:
 
@@ -234,33 +215,16 @@ python -m pytest backend/tests
 
 ---
 
-## 7. Phased Agile Roadmap (6 Sprints)
+## 6. Roadmap
 
-- **Sprint 1 (Completed): Zero-Login Student Web App for 2 Degree Programs**
-  - **Sprint Window:** October 12, 2026 – November 01, 2026 (3 Weeks)
-  - **Sprint Goal:** Ship a working, zero-login Student Web App for 2 engineering degree programs (Computer Engineering & Electrical Engineering) rendering an 8-semester swimlane DAG canvas, interactive elective selection, >= 18 semester credit checks, 150 total credit validation, multi-semester split credits, and client-side PDF plan export. Complete Docker setup, database schema foundation, and CI/CD quality gates.
-  - **Backlog & Engineering Scope:** 14 User Stories (58 SP, US001–US014) | 22 Granular Jira Tasks (98 SP, CF-101–CF-135) — 100% Merged to `dev`.
-  - **Target Epics:**
-    - `CF-EPIC-1`: Curriculum DAG Canvas & Dependency Visualizer (Lead: Malsha & Didula)
-    - `CF-EPIC-2`: Interactive Degree Planner & Constraint Engine (Lead: Didula & Malsha)
-    - `CF-EPIC-3`: Study Plan Export & Local Persistence (Lead: Malsha)
-    - `CF-EPIC-4`: Infrastructure, DevOps & Automated Quality Gates (Lead: Ishani)
-    - `CF-EPIC-5`: Database Architecture & Curriculum Data Modeling (Lead: Anuththara)
+Live status and the remaining task list are in [`docs/SYSTEM_STATE.md`](docs/SYSTEM_STATE.md); the product scope for later phases is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-- **Sprint 2 (Active): MIS Document Extraction Engine & Admin In-App Course Editor**
-  - **Sprint Window:** November 02, 2026 – November 22, 2026 (3 Weeks)
-  - **Sprint Goal:** Deliver an automated Module Information Sheet (MIS) Ingestion & Feature Extraction Engine capable of parsing syllabus PDFs/DOCXs, extracting metadata and prerequisite ASTs using a local Small Language Model (Qwen 2.5 7B via Ollama + Instructor), surfaced via a side-by-side human review screen with 1-click database commit. Deploy authenticated admin in-app module content editor.
-  - **Backlog & Engineering Scope:** 11 User Stories (49 SP, US015–US025) | 20 Granular Jira Tasks (108 SP, CF-201–CF-235)
-  - **Progress:** CF-201 (faculty authentication) and CF-202 (admin course endpoints) are implemented with PRs pending; all other tickets are not started. Live status is in `docs/SYSTEM_STATE.md`.
-  - **Target Epics:**
-    - `CF-EPIC-6`: Faculty Admin Authentication & In-App Course Editor (Lead: Didula & Malsha)
-    - `CF-EPIC-7`: MIS Document Ingestion & Text Parsing Pipeline (Lead: Anuththara & Ishani)
-    - `CF-EPIC-8`: Automated Course Feature & Prerequisite AST Extraction (Lead: Anuththara & Didula)
-    - `CF-EPIC-9`: Extraction Review Dashboard & Database Ingestion (Lead: Malsha, Didula & Anuththara)
-    - `CF-EPIC-4`: Infrastructure, DevOps & Automated Quality Gates (Lead: Ishani)
+- **Sprint 1 (complete):** zero-login student planner for Computer Engineering and Electrical Engineering, with the semester graph, credit validation, local persistence and PDF export. Docker stack, database schema and CI quality gates.
+- **Sprint 2 (in progress, target 2026-12-31):** faculty admin portal (sign-in, course and prerequisite editing) and the MIS extraction engine (PDF/DOCX upload, Gemini extraction, human review, one-click commit). The backend and extraction pipeline are on `dev`; the prerequisite editor, upload page and review screen are still to land.
+- **Later sprints:** alumni feedback and industry heatmap, graph-constrained career advisor, cohort analytics, advising agent. See `docs/ARCHITECTURE.md`.
 
 ---
 
-## 8. License
+## 7. License
 
 This project is developed as an academic engineering software group project under the Faculty of Engineering. All rights reserved.
