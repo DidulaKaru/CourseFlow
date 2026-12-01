@@ -4,8 +4,8 @@ Field names map one-to-one onto the admin course contract (``CourseUpdate``), ex
 committed as ``type``, and ``totalSemesterHours`` / ``prerequisiteText``, which only inform the reviewer.
 Values a document does not state are null or empty, so the reviewer fills them in.
 
-The models the language model answers with carry no string or list length limits: Ollama compiles them into
-grammar repetitions and rejects large ones. ``services/extractor.py`` trims values to the admin limits instead.
+The models the language model answers with carry no string or list length limits: Gemini ignores those keywords
+and compiles large ones into a schema it may reject. ``services/extractor.py`` trims values to the admin limits instead.
 """
 
 from pydantic import Field

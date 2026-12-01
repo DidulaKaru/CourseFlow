@@ -34,6 +34,14 @@ services:
       PROJECT_NAME: CourseFlow API
       VERSION: 1.0.0
       API_V1_STR: /api/v1
+      # Faculty admin login and extraction (put the values in .env; quote bcrypt hashes, they contain `$`).
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-in-production}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+      REVIEWER_USERNAME: ${REVIEWER_USERNAME:-reviewer}
+      REVIEWER_PASSWORD_HASH: ${REVIEWER_PASSWORD_HASH:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
     volumes:
       - ./backend:/app
       - ./frontend/src/data:/frontend/src/data:ro
@@ -62,18 +70,5 @@ services:
       - backend
     command: npm run dev -- --host 0.0.0.0
 
-  ollama:
-    image: ollama/ollama:latest
-    container_name: courseflow_ollama
-    restart: unless-stopped
-    ports:
-      - "11434:11434"
-    volumes:
-      - ollama_data:/root/.ollama
-    profiles:
-      - full
-      - sprint2
-
 volumes:
   pgdata:
-  ollama_data:

@@ -253,12 +253,12 @@ def test_extraction_error_marks_the_job_failed_with_its_message(
 def test_unexpected_pipeline_crash_marks_the_job_failed_not_500(
     db_client: TestClient, admin_headers: dict[str, str], pipeline: FakePipeline
 ):
-    pipeline.failure = RuntimeError("Ollama connection reset")
+    pipeline.failure = RuntimeError("Gemini connection reset")
     job_id = upload(db_client, admin_headers).json()["data"]["jobId"]
 
     job = db_client.get(JOB_URL.format(job_id), headers=admin_headers).json()["data"]
     assert job["status"] == "FAILED"
-    assert "Ollama" not in job["errorMessage"]
+    assert "Gemini" not in job["errorMessage"]
 
 
 def test_out_of_range_confidence_scores_fail_the_job(

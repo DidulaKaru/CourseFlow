@@ -22,8 +22,9 @@ from sqlalchemy.pool import StaticPool
 
 @pytest.fixture(autouse=True)
 def no_language_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Tests never reach a real Ollama, even on a machine running one (CF-232)."""
-    monkeypatch.setattr(settings, "OLLAMA_BASE_URL", "")
+    """Tests never reach the Gemini API, even on a machine whose .env holds a key (CF-232)."""
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(settings, "GEMINI_MODEL", "")
 
 
 @pytest.fixture(scope="session")
