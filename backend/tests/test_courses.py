@@ -159,6 +159,90 @@ def test_tampered_token_is_rejected(catalog: Session, db_client: TestClient):
 
 
 # ==========================================
+# GET /courses and /courses/{id} (CF-208 admin reads)
+# ==========================================
+
+
+def ids(response) -> list[str]:
+    return [course["id"] for course in response.json()["data"]]
+
+
+def test_list_courses_of_a_program_by_semester_then_id(
+    catalog: Session, db_client: TestClient, admin_headers: dict[str, str]
+):
+    response = db_client.get("/api/v1/courses", params={"programId": "test-eng"}, headers=admin_headers)
+
+    assert response.status_code == 200
+    assert response.json()["success"] is True
+    assert ids(response) == ["TST1101", "TST1102", "TST4001"]
+    capstone = response.json()["data"][2]
+    assert capstone["creditDistribution"] == [
+        {"semesterIndex": 7, "creditsAllocated": 3},
+        {"semesterIndex": 8, "creditsAllocated": 3},
+    ]
+    assert capstone["prerequisiteRule"] == {"type": "COURSE", "courseId": "TST1101"}
+    assert capstone["updatedAt"] is not None
+
+
+def test_list_courses_only_returns_the_requested_programs_courses(
+    catalog: Session, db_client: TestClient, admin_headers: dict[str, str]
+):
+    response = db_client.get("/api/courses", params={"programId": "short-eng"}, headers=admin_headers)
+    assert ids(response) == ["TST1102"]
+
+
+def test_list_courses_without_a_program_returns_every_course(
+    catalog: Session, db_client: TestClient, admin_headers: dict[str, str]
+):
+    orphan = Course(
+        id="TST0001", code="TST0001", title="Unassigned", total_credits=3, recommended_semester=1, type="ELECTIVE",
+        corequisites=[], offered_semesters=["FALL"], contact_hours={},
+    )
+    orphan.credit_distribution = [CreditDistribution(semester_index=1, credits_allocated=3)]
+    catalog.add(orphan)
+    catalog.commit()
+
+    response = db_client.get("/api/v1/courses", headers=admin_headers)
+
+    assert ids(response) == ["TST0001", "TST1101", "TST1102", "TST4001"]
+
+
+def test_list_courses_of_an_unknown_program_returns_404(
+    catalog: Session, db_client: TestClient, admin_headers: dict[str, str]
+):
+    response = db_client.get("/api/v1/courses", params={"programId": "no-such-eng"}, headers=admin_headers)
+    assert response.status_code == 404
+    assert "no-such-eng" in response.json()["detail"]
+
+
+def test_get_course_returns_the_stored_course(catalog: Session, db_client: TestClient, admin_headers: dict[str, str]):
+    response = db_client.get("/api/v1/courses/TST1101", headers=admin_headers)
+
+    assert response.status_code == 200
+    assert response.json()["success"] is True
+    data = response.json()["data"]
+    assert data["title"] == "Intro to Testing"
+    assert data["contactHours"] == {"lecture": 28, "lab": 14, "tutorial": 7}
+    assert datetime.fromisoformat(data["updatedAt"]).year == 2020
+
+
+def test_course_reads_reflect_saved_edits(catalog: Session, db_client: TestClient, admin_headers: dict[str, str]):
+    db_client.put("/api/v1/courses/TST1101", json=put_body(), headers=admin_headers)
+
+    single = db_client.get("/api/v1/courses/TST1101", headers=admin_headers).json()["data"]
+    listed = db_client.get("/api/v1/courses", params={"programId": "test-eng"}, headers=admin_headers).json()["data"]
+
+    assert single["title"] == "Intro to Testing (Revised)"
+    assert listed[0]["title"] == "Intro to Testing (Revised)"
+
+
+def test_get_unknown_course_returns_404(catalog: Session, db_client: TestClient, admin_headers: dict[str, str]):
+    response = db_client.get("/api/v1/courses/NOPE999", headers=admin_headers)
+    assert response.status_code == 404
+    assert "NOPE999" in response.json()["detail"]
+
+
+# ==========================================
 # PUT /courses/{id}
 # ==========================================
 

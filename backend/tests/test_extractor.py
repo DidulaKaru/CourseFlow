@@ -5,19 +5,22 @@ import json
 import sys
 from typing import Any
 
+import httpx
 import pytest
 from app.schemas.curriculum import CourseType, CourseUpdate
 from app.schemas.extraction import ExtractedCourse, SyllabusExtraction
-from app.services import course_service
+from app.services import course_service, ocr_service
 from app.services.extraction_contract import PDF_CONTENT_TYPE, ExtractionError
 from app.services.extraction_prompts import EXAMPLES
 from app.services.extractor import (
+    TRANSCRIBED_CONFIDENCE_CAP,
     SyllabusPipeline,
     build_course,
     detect_semester_span,
     split_credits,
 )
 from app.services.llm_client import (
+    GeminiClient,
     LLMCompletion,
     LLMError,
     LLMUnavailableError,
@@ -25,7 +28,7 @@ from app.services.llm_client import (
 from app.services.pdf_parser import first_module_text, parse_docx
 from app.services.structured_output import generate_structured
 
-from tests.document_factory import PdfPage, make_docx, make_pdf
+from tests.document_factory import PdfPage, make_docx, make_pdf, make_scanned_pdf
 
 CE_LINES = [
     "Course Code: CE3301",
@@ -71,6 +74,7 @@ class FakeLLM:
         self.answers = list(answers)
         self.prompts: list[list[dict[str, str]]] = []
         self.schemas: list[dict[str, Any]] = []
+        self.transcribed: list[tuple[str, bytes]] = []
         self.healthy = True
 
     async def check_health(self) -> None:
@@ -84,6 +88,10 @@ class FakeLLM:
         if isinstance(answer, Exception):
             raise answer
         return LLMCompletion(answer if isinstance(answer, str) else json.dumps(answer))
+
+    async def transcribe(self, document: bytes, *, mime_type: str, messages: list[dict[str, str]]) -> LLMCompletion:
+        self.transcribed.append((mime_type, document))
+        return await self.chat(messages, json_schema={})
 
 
 def make_pipeline(llm: FakeLLM) -> SyllabusPipeline:
@@ -210,6 +218,73 @@ def test_pipeline_reports_a_damaged_document_without_asking_the_model():
     with pytest.raises(ExtractionError):
         make_pipeline(llm).extract(b"%PDF-broken", filename="x.pdf", content_type=PDF_CONTENT_TYPE)
     assert llm.prompts == []
+
+
+def _without_ocr(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unavailable(_image: Any) -> str:
+        raise ocr_service.OcrUnavailableError("Scanned documents cannot be read on this server.")
+
+    monkeypatch.setattr(ocr_service, "image_to_text", unavailable)
+
+
+def test_a_scan_on_a_server_without_ocr_is_transcribed_by_the_model(monkeypatch: pytest.MonkeyPatch):
+    _without_ocr(monkeypatch)
+    llm = FakeLLM("\n".join(CE_LINES), CE_ANSWER, CE_PREREQUISITE)
+    scan = make_scanned_pdf()
+
+    result = make_pipeline(llm).extract(scan, filename="scan.pdf", content_type=PDF_CONTENT_TYPE)
+
+    assert llm.transcribed == [(PDF_CONTENT_TYPE, scan)]
+    assert "Course Code: CE3301" in llm.prompts[1][-1]["content"], "the transcript is extracted like document text"
+    assert result.extracted_data["code"] == "CE3301"
+    assert result.extracted_data["prerequisiteRule"] == CE_PREREQUISITE["rule"]
+
+
+def test_a_transcribed_scan_is_never_presented_as_confirmed(monkeypatch: pytest.MonkeyPatch):
+    _without_ocr(monkeypatch)
+    llm = FakeLLM("\n".join(CE_LINES), CE_ANSWER, CE_PREREQUISITE)
+
+    result = make_pipeline(llm).extract(make_scanned_pdf(), filename="scan.pdf", content_type=PDF_CONTENT_TYPE)
+
+    assert result.confidence_scores.keys() == result.extracted_data.keys()
+    assert max(result.confidence_scores.values()) == TRANSCRIBED_CONFIDENCE_CAP < 0.7
+
+
+def test_a_text_pdf_is_not_sent_to_the_model_as_a_file():
+    llm = FakeLLM(CE_ANSWER, CE_PREREQUISITE)
+    make_pipeline(llm).extract(make_pdf(PdfPage(lines=CE_LINES)), filename="x.pdf", content_type=PDF_CONTENT_TYPE)
+    assert llm.transcribed == []
+
+
+def test_a_failed_transcription_fails_the_document_readably(monkeypatch: pytest.MonkeyPatch):
+    _without_ocr(monkeypatch)
+    llm = FakeLLM(LLMError("The language model is busy right now. Try again in a few minutes."))
+    with pytest.raises(ExtractionError, match="busy"):
+        make_pipeline(llm).extract(make_scanned_pdf(), filename="scan.pdf", content_type=PDF_CONTENT_TYPE)
+
+
+def test_the_pipeline_drives_the_gemini_rest_api():
+    """The real client under the real pipeline, Instructor's re-ask included, with Gemini replaced by a fake server."""
+    replies = iter([{"code": 7}, CE_ANSWER, CE_PREREQUISITE])
+    bodies: list[dict[str, Any]] = []
+
+    def gemini(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={"name": "models/gemini-test-model"})
+        bodies.append(json.loads(request.content))
+        candidate = {"content": {"parts": [{"text": json.dumps(next(replies))}]}, "finishReason": "STOP"}
+        return httpx.Response(200, json={"candidates": [candidate]})
+
+    llm = GeminiClient("test-key", "gemini-test-model", transport=httpx.MockTransport(gemini))
+    result = SyllabusPipeline(llm, lambda: {"CE2201", "EE2201"}).extract(
+        make_pdf(PdfPage(lines=CE_LINES)), filename="x.pdf", content_type=PDF_CONTENT_TYPE
+    )
+
+    assert result.extracted_data["prerequisiteRule"] == CE_PREREQUISITE["rule"]
+    assert len(bodies) == 3
+    assert [turn["role"] for turn in bodies[1]["contents"][-2:]] == ["model", "user"], "the re-ask follows the answer"
+    assert all(body["contents"][-1]["role"] == "user" for body in bodies), "Gemini rejects a trailing model turn"
+    assert "oneOf" not in json.dumps(bodies[2]["generationConfig"]["responseJsonSchema"])
 
 
 def test_a_handbook_only_sends_its_first_module():

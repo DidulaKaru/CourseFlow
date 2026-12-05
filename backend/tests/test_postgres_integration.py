@@ -179,7 +179,7 @@ def test_extraction_commit_writes_the_course_and_links_the_job(db: Session):
         }
     )
 
-    result = extraction_service.commit_job(db, job.id, review)
+    result = extraction_service.commit_job(db, job.id, review, committed_by="admin")
 
     assert result.job.status.value == "COMMITTED"
     db.expire_all()

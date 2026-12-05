@@ -14,6 +14,12 @@ const MAX_OBJECTIVES = 50;
 const MAX_OBJECTIVE_LENGTH = 1_000;
 
 export const COURSE_TYPES: readonly CourseType[] = ['CORE', 'ELECTIVE', 'LAB', 'CAPSTONE'];
+export const COURSE_TYPE_LABELS: Record<CourseType, string> = {
+    CORE: 'Core',
+    ELECTIVE: 'Elective',
+    LAB: 'Lab',
+    CAPSTONE: 'Capstone',
+};
 export const SEMESTER_TERMS: readonly SemesterTerm[] = ['FALL', 'SPRING', 'BOTH'];
 
 /** Form state. Numbers stay strings so a field can be empty while the user types. */
@@ -197,6 +203,26 @@ export function courseFromAdminCourse(existing: Course, saved: AdminCourse): Cou
         offeredSemesters: saved.offeredSemesters ?? [],
         syllabusObjectives: saved.syllabusObjectives ?? [],
         contactHours: saved.contactHours ?? undefined,
+    };
+}
+
+/** A course as the admin API returns it, in the shape the editors and evaluator work with. */
+export function adminCourseToCourse(course: AdminCourse): Course {
+    return {
+        id: course.id,
+        code: course.code,
+        title: course.title,
+        description: course.description,
+        totalCredits: course.totalCredits,
+        durationSemesters: course.durationSemesters,
+        recommendedSemester: course.recommendedSemester,
+        creditDistribution: course.creditDistribution ?? [],
+        type: course.type,
+        prerequisiteRule: course.prerequisiteRule ?? null,
+        corequisites: course.corequisites ?? [],
+        offeredSemesters: course.offeredSemesters ?? [],
+        syllabusObjectives: course.syllabusObjectives ?? [],
+        contactHours: course.contactHours ?? undefined,
     };
 }
 

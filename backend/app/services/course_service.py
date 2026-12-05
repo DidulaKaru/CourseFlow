@@ -12,7 +12,7 @@ from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.ast_evaluator import RuleIssue, find_rule_issues
 from app.models.curriculum import Course as CourseRecord
@@ -298,6 +298,21 @@ def _editable_values(payload: CourseUpdate) -> dict[str, Any]:
     )
     values["contact_hours"] = payload.contact_hours.model_dump() if payload.contact_hours else {}
     return values
+
+
+def list_courses(db: Session, program_id: str | None) -> list[AdminCourse]:
+    """Courses as stored in PostgreSQL, by recommended semester then ID; only ``program_id``'s when given."""
+    query = select(CourseRecord).options(selectinload(CourseRecord.credit_distribution))
+    if program_id is not None:
+        program = _get_program(db, program_id)
+        query = query.where(CourseRecord.programs.contains(program))
+    query = query.order_by(CourseRecord.recommended_semester, CourseRecord.id)
+    return [to_admin_course(course) for course in db.scalars(query)]
+
+
+def get_course(db: Session, course_id: str) -> AdminCourse:
+    """One course as stored in PostgreSQL."""
+    return to_admin_course(_get_course(db, course_id))
 
 
 def create_course(db: Session, payload: CourseCreate) -> AdminCourse:

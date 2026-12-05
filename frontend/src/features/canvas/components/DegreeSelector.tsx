@@ -10,6 +10,9 @@ export interface DegreeSelectorProps {
     onChange?: (programId: string) => void;
 }
 
+const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+
+/** The program name in the app bar, doubling as the degree switcher. */
 export function DegreeSelector({
     className = '',
     programs = AVAILABLE_PROGRAMS,
@@ -67,31 +70,29 @@ export function DegreeSelector({
     return (
         <div
             ref={dropdownRef}
-            className={`relative inline-flex items-center shrink-0 ${className}`}
+            className={`relative flex min-w-0 items-center ${className}`}
             data-testid="degree-selector"
         >
-            {/* Custom Celestial Dropdown Trigger Button */}
             <button
                 type="button"
                 onClick={() => setIsOpen(!isOpen)}
-                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-mono uppercase tracking-wider border border-white/10 hover:border-white/20 transition-colors select-none text-left cursor-pointer"
-                title="Select Degree Program"
+                className={`-ml-2 inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 rounded-xl px-2 text-left hover:bg-surface-muted ${FOCUS_RING}`}
+                title={`${activeProgram.name}: switch degree`}
+                aria-haspopup="menu"
                 aria-expanded={isOpen}
+                aria-label={`Degree: ${activeProgram.name}. Switch degree`}
                 data-testid="degree-selector-button"
             >
-                <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rotate-45 border border-white/60 bg-[var(--star-pip)] shadow-[0_0_6px_var(--constellation-beam)] shrink-0" />
-                
-                {/* Mobile clean label (no unreadable ellipses) */}
-                <span className="sm:hidden font-medium text-slate-100 whitespace-nowrap">
-                    {activeProgramId === 'electrical-eng' ? 'Electrical Eng' : 'Computer Eng'}
-                </span>
-
-                {/* Tablet / Desktop full label */}
-                <span className="hidden sm:inline font-medium text-slate-100 max-w-[210px] xl:max-w-none truncate">
+                <span
+                    className="min-w-0 truncate font-display text-lg font-bold leading-tight text-ink"
+                    data-testid="degree-selector-label"
+                >
                     {activeProgram.name}
                 </span>
-
-                <ChevronDown className={`w-3 h-3 text-slate-400 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown
+                    className={`h-5 w-5 shrink-0 text-ink-muted transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                />
             </button>
 
             {/* Hidden native select for form accessibility and test harness compatibility */}
@@ -110,29 +111,31 @@ export function DegreeSelector({
                 ))}
             </select>
 
-            {/* Custom Skyrim Celestial Dropdown Menu */}
             {isOpen && (
-                <div className="absolute top-full left-0 mt-1 w-72 sm:w-84 bg-[#070B12]/95 backdrop-blur-md border border-white/15 shadow-2xl z-50 py-1 font-sans text-xs max-w-[calc(100vw-24px)]">
-                    <div className="px-3 py-1.5 border-b border-white/10 text-[10px] font-mono uppercase tracking-widest text-slate-400">
-                        Academic Degree Program
-                    </div>
+                <div
+                    role="menu"
+                    aria-label="Choose your degree"
+                    className="absolute left-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-line bg-surface p-2 font-sans shadow-lg"
+                    data-testid="degree-selector-menu"
+                >
+                    <p className="px-3 pt-1 pb-2 text-sm font-medium text-ink-muted">Choose your degree</p>
                     {programs.map((prog) => {
                         const isSelected = activeProgramId === prog.id;
                         return (
                             <button
                                 key={prog.id}
                                 type="button"
+                                role="menuitemradio"
+                                aria-checked={isSelected}
                                 onClick={() => handleSelect(prog.id)}
-                                className={`w-full px-3 py-2 text-left flex items-center justify-between transition-colors font-mono text-xs uppercase ${
+                                className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-base ${FOCUS_RING} ${
                                     isSelected
-                                        ? 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] font-semibold'
-                                        : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                                        ? 'bg-accent-soft font-semibold text-accent-strong'
+                                        : 'text-ink hover:bg-surface-muted'
                                 }`}
                             >
-                                <span className="truncate pr-2">{prog.name}</span>
-                                {isSelected && (
-                                    <Check className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
-                                )}
+                                <span>{prog.name}</span>
+                                {isSelected && <Check className="h-5 w-5 shrink-0" aria-hidden="true" />}
                             </button>
                         );
                     })}

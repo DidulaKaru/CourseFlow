@@ -63,6 +63,10 @@ Usage:
 - `danger` is reserved for destructive actions and real errors. A missing prerequisite is `warning`, not `danger`.
 - Avoid pure black (`#000`), dark full-screen backgrounds, neon glows and saturated gradients.
 
+### Dark mode
+
+Opt-in and token-only. `core/theme.ts` sets `data-theme="dark"` on `<html>` from the visitor's saved choice or their device setting (light is the default), and `ThemeToggle` switches it. `index.css` overrides the same tokens under `:root[data-theme="dark"]`; components never branch on the theme and never use `dark:` variants or raw colors. Accent fills keep their light-theme color (so `text-white` on `bg-accent` still passes), while `accent-strong` and `accent-soft` get lighter and darker shades. Any new token needs a dark value with at least the same contrast. The measured ratios are in the comment above the dark block in `index.css`.
+
 ### Course states
 
 | State | Look | Icon (Lucide) | Label |

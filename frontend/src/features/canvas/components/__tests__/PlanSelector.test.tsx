@@ -45,8 +45,8 @@ describe('PlanSelector Component', () => {
             toggleBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         });
 
-        expect(container.textContent).toContain('Study Plans');
-        expect(container.textContent).toContain('Create New Plan');
+        expect(container.textContent).toContain('Your plans');
+        expect(container.textContent).toContain('Create a new plan');
 
         act(() => {
             root.unmount();
@@ -71,7 +71,7 @@ describe('PlanSelector Component', () => {
 
         // Click create new plan button
         const createBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-            b.textContent?.includes('Create New Plan')
+            b.textContent?.includes('Create a new plan')
         );
         expect(createBtn).not.toBeUndefined();
 
@@ -126,13 +126,13 @@ describe('PlanSelector Component', () => {
             toggleBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         });
 
-        expect(container.textContent).toContain('Create New Plan');
+        expect(container.textContent).toContain('Create a new plan');
 
         act(() => {
             window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         });
 
-        expect(container.textContent).not.toContain('Create New Plan');
+        expect(container.textContent).not.toContain('Create a new plan');
 
         act(() => {
             root.unmount();

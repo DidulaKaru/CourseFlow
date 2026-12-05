@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { usePlannerStore } from '@/core/store';
+import { getProgramCourses } from '@/data/mockCourses';
 import type { Course } from '@/types/curriculum';
 import { ModuleDetailsDrawer } from '../ModuleDetailsDrawer';
 
@@ -98,7 +99,8 @@ describe('ModuleDetailsDrawer Component (CF-113)', () => {
         expect(container.textContent).toContain('Machine Learning');
         expect(container.textContent).toContain('3 Credits');
         expect(container.textContent).toContain('Supervised, unsupervised, and deep learning architectures.');
-        expect(container.textContent).toContain('Elective Specialization');
+        expect(container.textContent).toContain('Elective');
+        expect(container.querySelector('[data-testid="drawer-mandatory-badge"]')?.textContent).toBe('Elective');
 
         act(() => {
             root.unmount();
@@ -119,7 +121,8 @@ describe('ModuleDetailsDrawer Component (CF-113)', () => {
         // Formatted rule expression
         expect(container.textContent).toContain('CO2001');
         // Unmet initially because CO2001 is missing from the plan
-        expect(container.textContent).toContain('Missing');
+        expect(container.textContent).toContain('Not planned');
+        expect(container.textContent).toContain("You'll need CO2001 first.");
 
         // Now plan CO2001 as an elective
         act(() => {
@@ -127,7 +130,7 @@ describe('ModuleDetailsDrawer Component (CF-113)', () => {
             root.render(<ModuleDetailsDrawer />);
         });
 
-        expect(container.textContent).toContain('Satisfied');
+        expect(container.textContent).toContain('Everything it needs is in your plan.');
 
         act(() => {
             root.unmount();
@@ -145,7 +148,7 @@ describe('ModuleDetailsDrawer Component (CF-113)', () => {
             root.render(<ModuleDetailsDrawer />);
         });
 
-        expect(container.textContent).toContain('Multi-Semester Credit Distribution Timeline');
+        expect(container.textContent).toContain('Runs across 2 semesters');
         expect(container.textContent).toContain('Semester 7');
         expect(container.textContent).toContain('Semester 8');
         expect(container.textContent).toContain('3 Credits');
@@ -180,7 +183,7 @@ describe('ModuleDetailsDrawer Component (CF-113)', () => {
             root.render(<ModuleDetailsDrawer />);
         });
         const updatedBtn = container.querySelector('[data-testid="drawer-elective-toggle"]') as HTMLButtonElement;
-        expect(updatedBtn.textContent).toContain('Remove from Study Plan');
+        expect(updatedBtn.textContent).toContain('Remove from plan');
 
         act(() => {
             root.unmount();
@@ -200,7 +203,7 @@ describe('ModuleDetailsDrawer Component (CF-113)', () => {
 
         const mandatoryBadge = container.querySelector('[data-testid="drawer-mandatory-badge"]');
         expect(mandatoryBadge).not.toBeNull();
-        expect(mandatoryBadge?.textContent).toContain('Mandatory Core');
+        expect(mandatoryBadge?.textContent).toContain('Core course');
 
         act(() => {
             root.unmount();
@@ -286,7 +289,9 @@ describe('ModuleDetailsDrawer Component (CF-113)', () => {
         const openDrawer = container.querySelector('[data-testid="module-details-drawer"]') as HTMLElement;
         expect(openDrawer).not.toBeNull();
         expect(openDrawer.getAttribute('aria-hidden')).toBe('false');
-        expect(openDrawer.className).toContain('translate-x-0');
+        // Bottom sheet on phones, right-side panel from md up
+        expect(openDrawer.className).toContain('translate-y-0');
+        expect(openDrawer.className).toContain('md:translate-x-0');
         expect(openDrawer.className).toContain('pointer-events-auto');
         expect(openDrawer.className).not.toContain('invisible');
 
@@ -299,7 +304,8 @@ describe('ModuleDetailsDrawer Component (CF-113)', () => {
         const closedDrawer = container.querySelector('[data-testid="module-details-drawer"]') as HTMLElement;
         expect(closedDrawer).not.toBeNull();
         expect(closedDrawer.getAttribute('aria-hidden')).toBe('true');
-        expect(closedDrawer.className).toContain('translate-x-full');
+        expect(closedDrawer.className).toContain('translate-y-full');
+        expect(closedDrawer.className).toContain('md:translate-x-full');
         expect(closedDrawer.className).toContain('pointer-events-none');
         expect(closedDrawer.className).toContain('invisible');
 
@@ -307,5 +313,135 @@ describe('ModuleDetailsDrawer Component (CF-113)', () => {
             root.unmount();
         });
         container.remove();
+    });
+
+    describe('bottom sheet behaviour (phone first)', () => {
+        const eeCourses = getProgramCourses('electrical-eng');
+        const eeCourse = (code: string): Course => {
+            const course = eeCourses.find((candidate) => candidate.code === code);
+            if (!course) throw new Error(`${code} missing from the EE catalog`);
+            return course;
+        };
+
+        function pointer(type: string, clientY: number): Event {
+            const init = { bubbles: true, clientY, pointerId: 1, pointerType: 'touch' };
+            return typeof PointerEvent === 'function' ? new PointerEvent(type, init) : new MouseEvent(type, init);
+        }
+
+        function renderOpen(course: Course) {
+            const container = document.createElement('div');
+            document.body.appendChild(container);
+            const root = createRoot(container);
+            act(() => {
+                usePlannerStore.getState().openCourseDrawer(course);
+                root.render(<ModuleDetailsDrawer />);
+            });
+            const cleanup = () => {
+                act(() => root.unmount());
+                container.remove();
+            };
+            return { container, cleanup };
+        }
+
+        function swipe(container: HTMLElement, distance: number) {
+            const dragArea = container.querySelector('[data-testid="drawer-drag-area"]') as HTMLElement;
+            act(() => {
+                dragArea.dispatchEvent(pointer('pointerdown', 100));
+                dragArea.dispatchEvent(pointer('pointermove', 100 + distance));
+                dragArea.dispatchEvent(pointer('pointerup', 100 + distance));
+            });
+        }
+
+        it('closes on a swipe down and stays open on a short drag', () => {
+            const { container, cleanup } = renderOpen(mockCourse);
+
+            swipe(container, 30);
+            expect(usePlannerStore.getState().isDrawerOpen).toBe(true);
+            const sheet = container.querySelector('[data-testid="module-details-drawer"]') as HTMLElement;
+            expect(sheet.style.transform).toBe('');
+
+            swipe(container, 120);
+            expect(usePlannerStore.getState().isDrawerOpen).toBe(false);
+
+            cleanup();
+        });
+
+        it('slides in about 250ms, respects reduced motion and pads the footer for the home indicator', () => {
+            const { container, cleanup } = renderOpen(mockCourse);
+            const sheet = container.querySelector('[data-testid="module-details-drawer"]') as HTMLElement;
+
+            expect(sheet.className).toContain('duration-250');
+            expect(sheet.className).toContain('motion-reduce:transition-none');
+            expect(sheet.className).toContain('rounded-t-2xl');
+            expect(container.innerHTML).toContain('env(safe-area-inset-bottom)');
+
+            cleanup();
+        });
+
+        it('moves focus to the close button, keeps Tab inside and returns focus to the opener', () => {
+            const opener = document.createElement('button');
+            document.body.appendChild(opener);
+            opener.focus();
+
+            const container = document.createElement('div');
+            document.body.appendChild(container);
+            const root = createRoot(container);
+            act(() => root.render(<ModuleDetailsDrawer />));
+            act(() => usePlannerStore.getState().openCourseDrawer(mockCourse));
+
+            const closeButton = container.querySelector('[data-testid="drawer-close-button"]') as HTMLButtonElement;
+            expect(document.activeElement).toBe(closeButton);
+
+            const toggle = container.querySelector('[data-testid="drawer-elective-toggle"]') as HTMLButtonElement;
+            toggle.focus();
+            act(() => {
+                toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+            });
+            expect(document.activeElement).toBe(closeButton);
+
+            act(() => {
+                window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+            });
+            expect(document.activeElement).toBe(opener);
+
+            act(() => root.unmount());
+            container.remove();
+            opener.remove();
+        });
+
+        it('explains how to unlock a locked EE elective and opens the prerequisite from its chip', () => {
+            usePlannerStore.getState().setActiveProgram('electrical-eng');
+            const { container, cleanup } = renderOpen(eeCourse('EEE8211'));
+
+            expect(container.textContent).toContain('Needs EEE7214');
+            expect(container.textContent).toContain("You'll need EEE7214 first.");
+
+            const chip = container.querySelector('button[aria-label^="EEE7214"]') as HTMLButtonElement;
+            expect(chip.getAttribute('aria-label')).toBe('EEE7214, not planned. Show details');
+            act(() => chip.click());
+
+            expect(usePlannerStore.getState().inspectedCourse?.code).toBe('EEE7214');
+            expect(container.querySelector('#drawer-course-title')?.textContent).toBe(eeCourse('EEE7214').title);
+
+            cleanup();
+        });
+
+        it('lists what a course unlocks as tappable chips and keeps core courses free of a plan action', () => {
+            usePlannerStore.getState().setActiveProgram('electrical-eng');
+            const { container, cleanup } = renderOpen(eeCourse('EE1301'));
+
+            const unlocks = container.querySelector('[data-testid="drawer-unlocks"]');
+            expect(unlocks?.textContent).toContain('EE2201');
+            expect(unlocks?.textContent).toContain('EE3204');
+            expect(container.querySelector('[data-testid="drawer-elective-toggle"]')).toBeNull();
+            expect(container.textContent).toContain("Required for your degree, so it's already in your plan.");
+
+            const unlockChip = unlocks?.querySelector('button');
+            expect(unlockChip).toBeTruthy();
+            act(() => unlockChip?.click());
+            expect(usePlannerStore.getState().inspectedCourse?.code).toBe('EE2201');
+
+            cleanup();
+        });
     });
 });

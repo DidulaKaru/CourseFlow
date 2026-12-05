@@ -42,6 +42,7 @@ services:
       REVIEWER_PASSWORD_HASH: ${REVIEWER_PASSWORD_HASH:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GEMINI_TIMEOUT_SECONDS: ${GEMINI_TIMEOUT_SECONDS:-120}
     volumes:
       - ./backend:/app
       - ./frontend/src/data:/frontend/src/data:ro

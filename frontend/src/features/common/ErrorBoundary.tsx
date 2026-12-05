@@ -1,6 +1,6 @@
 import { Component } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
-import { AlertTriangle, RefreshCw, RotateCcw } from 'lucide-react';
+import { CircleAlert, RefreshCw } from 'lucide-react';
 
 interface Props {
     children: ReactNode;
@@ -11,6 +11,8 @@ interface State {
     hasError: boolean;
     error: Error | null;
 }
+
+const PLANNER_STORAGE_KEY = 'courseflow-local-planner';
 
 export class ErrorBoundary extends Component<Props, State> {
     public override state: State = {
@@ -23,77 +25,74 @@ export class ErrorBoundary extends Component<Props, State> {
     }
 
     public override componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-        // Log error diagnostic for debugging
-        console.error('CourseFlow Uncaught Celestial Boundary Error:', error, errorInfo);
+        console.error('CourseFlow caught a render error:', error, errorInfo);
     }
 
-    private handleReload = () => {
-        window.location.reload();
+    private handleRetry = () => {
+        this.setState({ hasError: false, error: null });
     };
 
-    private handleResetState = () => {
+    // Last resort when saved state itself is what crashes the planner.
+    private handleStartFresh = () => {
         try {
-            localStorage.removeItem('courseflow-local-planner');
+            localStorage.removeItem(PLANNER_STORAGE_KEY);
         } catch {
-            // Ignore localStorage access failures
+            // Storage can be blocked (private mode); the reload below still recovers.
         }
         window.location.reload();
     };
 
     public override render() {
-        if (this.state.hasError) {
-            return (
-                <div className="w-screen h-screen bg-[#030508] text-slate-100 flex items-center justify-center p-6 select-none">
-                    <div className="max-w-md w-full bg-[#070B12]/95 border border-rose-500/30 p-6 rounded-sm shadow-2xl space-y-4 backdrop-blur-md">
-                        <div className="flex items-center gap-3 border-b border-white/10 pb-3">
-                            <div className="p-2 bg-rose-500/10 border border-rose-500/20 rounded-none">
-                                <AlertTriangle className="w-5 h-5 text-rose-400" />
-                            </div>
-                            <div>
-                                <h1 className="font-serif text-sm font-bold tracking-widest text-slate-100 uppercase">
-                                    {this.props.fallbackTitle ?? 'Celestial Viewport Disruption'}
-                                </h1>
-                                <p className="font-mono text-[10px] text-slate-400">
-                                    A render exception occurred in the constellation viewport
-                                </p>
-                            </div>
-                        </div>
-
-                        {this.state.error && (
-                            <div className="bg-[#030508] border border-white/10 p-3 rounded-none overflow-x-auto text-[11px] font-mono text-rose-300">
-                                {this.state.error.message}
-                            </div>
-                        )}
-
-                        <p className="text-xs text-slate-400 leading-relaxed">
-                            CourseFlow recovered safely from a component crash. You can reload the canvas or clear your local session cache if the issue persists.
-                        </p>
-
-                        <div className="flex items-center gap-2 pt-2">
-                            <button
-                                type="button"
-                                onClick={this.handleReload}
-                                className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-mono uppercase tracking-wider text-slate-200 transition-all rounded-none"
-                            >
-                                <RefreshCw className="w-3.5 h-3.5 text-cyan-400" />
-                                <span>Reload Canvas</span>
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={this.handleResetState}
-                                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-mono uppercase tracking-wider text-rose-300 transition-all rounded-none"
-                                title="Clear locally persisted degree selections"
-                            >
-                                <RotateCcw className="w-3.5 h-3.5" />
-                                <span>Reset State</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            );
+        if (!this.state.hasError) {
+            return this.props.children;
         }
 
-        return this.props.children;
+        return (
+            <div
+                className="flex h-full min-h-full w-full items-center justify-center overflow-y-auto bg-canvas p-4 font-sans text-ink"
+                role="alert"
+                data-testid="error-boundary-fallback"
+            >
+                <div className="w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface p-6 shadow-sm">
+                    <div className="flex items-start gap-3">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning">
+                            <CircleAlert className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                        <div className="space-y-1">
+                            <h1 className="font-display text-lg font-semibold leading-tight text-ink">
+                                {this.props.fallbackTitle ?? 'Something went wrong loading your plan'}
+                            </h1>
+                            <p className="text-base text-ink-muted">Your saved plans are safe. Try again.</p>
+                        </div>
+                    </div>
+
+                    {this.state.error && (
+                        <p className="break-words rounded-xl bg-surface-muted p-3 text-sm text-ink-muted">
+                            {this.state.error.message}
+                        </p>
+                    )}
+
+                    <button
+                        type="button"
+                        onClick={this.handleRetry}
+                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-base font-semibold text-white hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    >
+                        <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                        Try again
+                    </button>
+
+                    <p className="text-sm text-ink-muted">
+                        Still stuck?{' '}
+                        <button
+                            type="button"
+                            onClick={this.handleStartFresh}
+                            className="inline-flex min-h-11 items-center font-medium text-accent-strong underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                        >
+                            Start fresh (clears saved plans on this device)
+                        </button>
+                    </p>
+                </div>
+            </div>
+        );
     }
 }

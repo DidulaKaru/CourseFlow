@@ -39,7 +39,7 @@ describe('CourseSearchModal Component', () => {
         });
 
         expect(container.querySelector('input')).not.toBeNull();
-        expect(container.textContent).toContain('All Modules');
+        expect(container.textContent).toContain('All courses');
         expect(container.textContent).toContain('CE1101');
 
         act(() => {
@@ -142,7 +142,7 @@ describe('CourseSearchModal Component', () => {
 
         const firstResult = resultItems[0] as HTMLDivElement;
         expect(firstResult.tabIndex).toBe(0);
-        expect(firstResult.className).toContain('focus-visible:ring-1');
+        expect(firstResult.className).toContain('focus-visible:outline-accent');
 
         // Press Enter
         act(() => {

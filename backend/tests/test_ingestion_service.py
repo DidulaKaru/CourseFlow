@@ -282,8 +282,8 @@ def test_a_failed_database_commit_writes_nothing(
 
 def test_a_failed_commit_can_be_corrected_and_retried(seeded: Session, job: ExtractionJob):
     with pytest.raises(CourseServiceError):
-        extraction_service.commit_job(seeded, job.id, review(corequisites=["XX0000"]))
-    result = extraction_service.commit_job(seeded, job.id, review())
+        extraction_service.commit_job(seeded, job.id, review(corequisites=["XX0000"]), committed_by="admin")
+    result = extraction_service.commit_job(seeded, job.id, review(), committed_by="admin")
     assert result.job.status.value == "COMMITTED"
     assert result.course.id == "EE5999"
     assert seeded.scalar(select(func.count()).select_from(Course).where(Course.id == "EE5999")) == 1

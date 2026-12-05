@@ -1,30 +1,130 @@
 import { useMemo } from 'react';
-import { AlertTriangle, Check, Plus, ChevronRight } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { CalendarCheck, ChevronRight, CircleAlert, CircleCheck, Lock, Plus, TriangleAlert } from 'lucide-react';
 import { usePlannerStore, calculateSemesterCredits } from '@/core/store';
-import { evaluatePlannedPrerequisite } from '@/core/algorithms/ast_evaluator';
+import { getProgram } from '@/data/mockCourses';
 import { useProgramCourses } from '@/features/admin/store/catalogEditsStore';
+import { getCourseState, getSemesterLoad, lockedLabel } from '@/features/common/courseStatus';
+import type { CourseState, SemesterLoad } from '@/features/common/courseStatus';
 import type { Course, CourseType } from '@/types/curriculum';
 
-const TYPE_STYLES: Record<CourseType, { badge: string; label: string }> = {
-    CORE: {
-        badge: 'border-white/15 text-slate-300 bg-white/5',
-        label: 'CORE',
-    },
-    ELECTIVE: {
-        badge: 'border-white/15 text-slate-400 bg-white/5',
-        label: 'ELECTIVE',
-    },
-    CAPSTONE: {
-        badge: 'border-amber-500/30 text-amber-300 bg-amber-950/20',
-        label: 'CAPSTONE',
-    },
-    LAB: {
-        badge: 'border-cyan-500/30 text-cyan-300 bg-cyan-950/20',
-        label: 'LAB',
-    },
+const TYPE_LABELS: Record<CourseType, string> = {
+    CORE: 'Core',
+    ELECTIVE: 'Elective',
+    CAPSTONE: 'Capstone',
+    LAB: 'Lab',
 };
 
-const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+const CARD_STYLES: Record<CourseState['kind'], string> = {
+    planned: 'border-accent bg-accent-soft/40',
+    available: 'border-line bg-surface',
+    locked: 'border-line bg-surface-muted',
+};
+
+const LOAD_STATUS: Record<SemesterLoad, { label: string; icon: LucideIcon; chip: string }> = {
+    light: { label: 'Light load', icon: CircleAlert, chip: 'bg-warning-soft text-warning' },
+    good: { label: 'Good load', icon: CircleCheck, chip: 'bg-success-soft text-success' },
+    heavy: { label: 'Heavy load', icon: TriangleAlert, chip: 'bg-warning-soft text-warning' },
+};
+
+const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+
+function stateLabel(state: CourseState): string | null {
+    if (state.kind === 'planned') return 'Planned';
+    if (state.kind === 'locked') return lockedLabel(state.missingCodes, state.creditDeficit);
+    return null;
+}
+
+function loadAdvice(load: SemesterLoad, credits: number, minCredits: number, maxCredits: number): string | null {
+    if (load === 'light') {
+        return `This semester is a bit light (${credits} credits). Most students take ${minCredits}–${maxCredits}.`;
+    }
+    if (load === 'heavy') {
+        return `This semester is a bit heavy (${credits} credits). Most students take ${minCredits}–${maxCredits}.`;
+    }
+    return null;
+}
+
+interface CourseCardProps {
+    course: Course;
+    state: CourseState;
+    isSelected: boolean;
+    onOpen: (course: Course) => void;
+    onToggleElective: (courseId: string) => void;
+}
+
+function CourseCard({ course, state, isSelected, onOpen, onToggleElective }: CourseCardProps) {
+    const label = stateLabel(state);
+    const typeLabel = TYPE_LABELS[course.type] ?? TYPE_LABELS.CORE;
+
+    return (
+        <div
+            id={`course-${course.id}`}
+            role="article"
+            tabIndex={0}
+            aria-label={`${course.code}: ${course.title}, ${course.totalCredits} credits, ${typeLabel}${label ? `, ${label}` : ''}`}
+            onClick={() => onOpen(course)}
+            onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onOpen(course);
+                }
+            }}
+            data-state={state.kind}
+            className={`flex cursor-pointer flex-col gap-2 rounded-2xl border p-4 shadow-sm transition-colors hover:border-accent ${FOCUS_RING} ${CARD_STYLES[state.kind]}`}
+        >
+            <div className="flex items-baseline justify-between gap-2 text-sm font-medium tabular-nums">
+                <span className="tracking-wide text-ink">{course.code}</span>
+                <span className="shrink-0 text-ink-muted">
+                    {course.totalCredits} credits · {typeLabel}
+                </span>
+            </div>
+
+            <h3 className="line-clamp-2 text-base font-semibold leading-snug text-ink">{course.title}</h3>
+
+            <div className="mt-auto flex min-h-11 flex-wrap items-center justify-between gap-2">
+                {state.kind === 'locked' && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-sm font-medium text-ink-muted">
+                        <Lock className="h-4 w-4" aria-hidden="true" />
+                        {label}
+                    </span>
+                )}
+
+                {course.type === 'ELECTIVE' ? (
+                    <button
+                        type="button"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleElective(course.id);
+                        }}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        aria-pressed={isSelected}
+                        title={isSelected ? `Remove ${course.code} from plan` : `Add ${course.code} to plan`}
+                        className={`ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors ${FOCUS_RING} ${
+                            isSelected
+                                ? 'border-accent bg-accent-soft text-accent-strong'
+                                : 'border-line bg-surface text-ink hover:bg-surface-muted'
+                        }`}
+                    >
+                        {isSelected ? (
+                            <>
+                                <CalendarCheck className="h-4 w-4" aria-hidden="true" />
+                                <span>Planned</span>
+                            </>
+                        ) : (
+                            <>
+                                <Plus className="h-4 w-4" aria-hidden="true" />
+                                <span>Add to plan</span>
+                            </>
+                        )}
+                    </button>
+                ) : (
+                    <ChevronRight className="ml-auto h-5 w-5 text-ink-subtle" aria-hidden="true" />
+                )}
+            </div>
+        </div>
+    );
+}
 
 export function SemesterFeed() {
     const activeProgramId = usePlannerStore((state) => state.activeProgramId);
@@ -33,202 +133,104 @@ export function SemesterFeed() {
     const openCourseDrawer = usePlannerStore((state) => state.openCourseDrawer);
 
     const activeCourses = useProgramCourses(activeProgramId);
+    const program = getProgram(activeProgramId);
+    const semesterIndexes = useMemo(
+        () => Array.from({ length: program.semestersCount }, (_, i) => i + 1),
+        [program.semestersCount]
+    );
 
-    // Group courses by recommended semester (1 to 8)
-    const semesterBuckets = useMemo(() => {
-        const buckets: Record<number, Course[]> = {};
-        for (let i = 1; i <= 8; i++) {
-            buckets[i] = [];
-        }
+    const coursesBySemester = useMemo(() => {
+        const buckets = new Map<number, Course[]>();
         for (const course of activeCourses) {
-            const sem = course.recommendedSemester;
-            if (buckets[sem]) {
-                buckets[sem].push(course);
-            }
+            const bucket = buckets.get(course.recommendedSemester) ?? [];
+            bucket.push(course);
+            buckets.set(course.recommendedSemester, bucket);
         }
         return buckets;
     }, [activeCourses]);
 
     return (
-        <div className="w-full h-full overflow-y-auto font-sans scroll-smooth">
-            {/* Sticky Semester Jump Bar */}
-            <div className="sticky top-0 z-20 w-full bg-[#030508]/90 backdrop-blur-md border-b border-white/10 py-2 px-3 sm:px-6 lg:px-10 shadow-lg">
-                <div className="w-full max-w-[1600px] mx-auto flex items-center justify-between gap-3 overflow-x-auto scrollbar-none">
-                    <span className="text-[10px] sm:text-xs font-mono uppercase tracking-widest text-slate-400 shrink-0 hidden sm:inline">
-                        Jump to Semester:
-                    </span>
-                    <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none w-full sm:w-auto">
-                        {Array.from({ length: 8 }, (_, i) => i + 1).map((sem) => (
-                            <a
-                                key={sem}
-                                href={`#semester-${sem}`}
-                                className="px-2 py-1 text-[10px] sm:text-xs font-mono uppercase tracking-wider text-slate-300 hover:text-white bg-white/5 hover:bg-white/15 border border-white/10 hover:border-white/20 transition-colors shrink-0"
-                            >
-                                S{sem}
-                            </a>
-                        ))}
-                    </div>
+        <div className="h-full w-full overflow-y-auto overscroll-contain scroll-smooth bg-canvas font-sans text-ink">
+            <nav
+                aria-label="Jump to semester"
+                className="sticky top-0 z-20 flex h-15 items-center gap-3 border-b border-line bg-canvas px-4 sm:px-6 lg:px-8"
+            >
+                <span className="hidden shrink-0 text-sm font-medium text-ink-muted sm:inline">Jump to</span>
+                <div className="flex min-w-0 items-center gap-2 overflow-x-auto">
+                    {semesterIndexes.map((semesterIndex) => (
+                        <a
+                            key={semesterIndex}
+                            href={`#semester-${semesterIndex}`}
+                            aria-label={`Semester ${semesterIndex}`}
+                            className={`inline-flex h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface px-3 text-sm font-medium tabular-nums text-ink hover:bg-surface-muted ${FOCUS_RING}`}
+                        >
+                            S{semesterIndex}
+                        </a>
+                    ))}
                 </div>
-            </div>
+            </nav>
 
-            <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-10 py-5 sm:py-7 space-y-8 pb-28">
-                {Array.from({ length: 8 }, (_, i) => i + 1).map((semIndex) => {
-                    const coursesInSem = semesterBuckets[semIndex] ?? [];
-                    const semesterCredits = calculateSemesterCredits(semIndex, activeCourses, selectedElectiveIds);
-                    const isValidLoad = semesterCredits >= 18 && semesterCredits <= 24;
-                    const isUnderload = semesterCredits < 18;
+            <div className="mx-auto w-full max-w-6xl space-y-6 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+2rem)] sm:px-6 lg:px-8">
+                {semesterIndexes.map((semesterIndex) => {
+                    const courses = coursesBySemester.get(semesterIndex) ?? [];
+                    const credits = calculateSemesterCredits(semesterIndex, activeCourses, selectedElectiveIds);
+                    const load = getSemesterLoad(credits, program.minCreditsPerSemester, program.maxCreditsPerSemester);
+                    const loadStatus = LOAD_STATUS[load];
+                    const LoadIcon = loadStatus.icon;
+                    const advice = loadAdvice(load, credits, program.minCreditsPerSemester, program.maxCreditsPerSemester);
 
                     return (
                         <section
-                            key={semIndex}
-                            id={`semester-${semIndex}`}
-                            className="space-y-3 scroll-mt-16"
+                            key={semesterIndex}
+                            id={`semester-${semesterIndex}`}
+                            aria-labelledby={`semester-${semesterIndex}-title`}
+                            className="scroll-mt-15"
                         >
-                            {/* Semester Header Horizon */}
-                            <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
-                                <div className="flex items-center gap-2 sm:gap-3">
-                                    <span className="font-serif text-lg text-slate-500 font-light select-none tracking-widest">
-                                        {ROMAN_NUMERALS[semIndex - 1]}
-                                    </span>
-                                    <h2 className="font-serif uppercase text-xs sm:text-sm font-semibold tracking-[0.15em] text-slate-100">
-                                        Semester {semIndex}
-                                    </h2>
-                                    <span className="text-[10px] font-mono text-slate-400 bg-white/5 border border-white/10 px-1.5 py-0.5">
-                                        {coursesInSem.length} Modules
-                                    </span>
-                                </div>
-
-                                {/* Workload Indicator Badge */}
-                                <div
-                                    className={`text-[10px] sm:text-[11px] font-mono px-2 py-0.5 border flex items-center gap-1.5 shrink-0 ${
-                                        isValidLoad
-                                            ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
-                                            : isUnderload
-                                            ? 'bg-amber-950/30 border-amber-500/40 text-amber-300'
-                                            : 'bg-red-950/30 border-red-500/40 text-red-300'
-                                    }`}
-                                >
-                                    <span>{semesterCredits} cr</span>
-                                    <span className="text-slate-400">•</span>
-                                    <span>{isValidLoad ? 'Valid Load' : isUnderload ? 'Underload (<18)' : 'Overload (>24)'}</span>
-                                </div>
-                            </div>
-
-                            {/* Courses Grid in this Semester */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5 sm:gap-3">
-                            {coursesInSem.map((course) => {
-                                const isElective = course.type === 'ELECTIVE';
-                                const isSelected = selectedElectiveIds.includes(course.id);
-                                const prereqEval = evaluatePlannedPrerequisite(
-                                    course,
-                                    activeCourses,
-                                    selectedElectiveIds
-                                );
-                                const typeConfig = TYPE_STYLES[course.type] ?? TYPE_STYLES.CORE;
-
-                                return (
-                                    <div
-                                        key={course.id}
-                                        id={`course-${course.id}`}
-                                        role="article"
-                                        tabIndex={0}
-                                        aria-label={`${course.code}: ${course.title}, ${course.totalCredits} credits, ${typeConfig.label}`}
-                                        onClick={() => openCourseDrawer(course)}
-                                        onKeyDown={(e) => {
-                                            if (e.key === 'Enter' || e.key === ' ') {
-                                                e.preventDefault();
-                                                openCourseDrawer(course);
-                                            }
-                                        }}
-                                        className={`group relative p-3 bg-[#070B12]/85 border transition-all cursor-pointer flex flex-col justify-between hover:border-[var(--constellation-beam)]/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--constellation-beam)] focus-visible:border-[var(--constellation-beam)] ${
-                                            isSelected
-                                                ? 'border-emerald-500/40 ring-1 ring-emerald-500/20 bg-[#0A1018]'
-                                                : !prereqEval.isSatisfied
-                                                ? 'border-red-500/30 bg-red-950/10'
-                                                : 'border-white/10'
-                                        }`}
+                            <header
+                                className="sticky top-15 z-10 -mx-4 flex items-center justify-between gap-3 border-b border-line bg-canvas px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
+                                data-testid={`semester-header-${semesterIndex}`}
+                            >
+                                <div className="min-w-0">
+                                    <h2
+                                        id={`semester-${semesterIndex}-title`}
+                                        className="font-display text-lg font-semibold leading-tight text-ink"
                                     >
-                                        <div>
-                                            {/* Top Row: Code, Type, Credits */}
-                                            <div className="flex items-center justify-between gap-2 mb-1.5">
-                                                <div className="flex items-center gap-1.5">
-                                                    <span className="font-mono font-semibold text-xs text-slate-100">
-                                                        {course.code}
-                                                    </span>
-                                                    <span className={`text-[9px] font-mono px-1 py-0.5 border uppercase ${typeConfig.badge}`}>
-                                                        {typeConfig.label}
-                                                    </span>
-                                                </div>
-                                                <span className="font-mono text-xs font-semibold text-[var(--accent-primary)]">
-                                                    {course.totalCredits} cr
-                                                </span>
-                                            </div>
+                                        Semester {semesterIndex}
+                                    </h2>
+                                    <p className="text-sm tabular-nums text-ink-muted">
+                                        {credits} credits · {courses.length} {courses.length === 1 ? 'course' : 'courses'}
+                                    </p>
+                                </div>
+                                <span
+                                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${loadStatus.chip}`}
+                                    data-load={load}
+                                >
+                                    <LoadIcon className="h-4 w-4" aria-hidden="true" />
+                                    {loadStatus.label}
+                                </span>
+                            </header>
 
-                                            {/* Title */}
-                                            <h3 className="text-xs font-medium text-slate-100 line-clamp-2 leading-snug group-hover:text-white">
-                                                {course.title}
-                                            </h3>
-                                        </div>
+                            {advice && <p className="pt-3 text-sm text-ink-muted">{advice}</p>}
 
-                                        {/* Bottom Action / Status */}
-                                        <div className="mt-3 pt-2 border-t border-white/5 flex items-center justify-between text-[10px] font-mono">
-                                            {/* Prerequisite status */}
-                                            <div>
-                                                {prereqEval.status === 'no_prereqs' ? (
-                                                    <span className="text-slate-400 bg-white/5 border border-white/10 px-1.5 py-0.5 rounded-none">No Prereqs</span>
-                                                ) : prereqEval.isSatisfied ? (
-                                                    <span className="text-emerald-300 bg-emerald-950/20 border border-emerald-500/30 px-1.5 py-0.5 rounded-none flex items-center gap-1">
-                                                        <Check className="w-2.5 h-2.5 text-emerald-400" />
-                                                        <span>Prereqs Met</span>
-                                                    </span>
-                                                ) : (
-                                                    <span className="text-red-400 bg-red-950/20 border border-red-500/30 px-1.5 py-0.5 rounded-none flex items-center gap-1" title={prereqEval.summary}>
-                                                        <AlertTriangle className="w-2.5 h-2.5 text-red-400" />
-                                                        <span>Missing Prereqs</span>
-                                                    </span>
-                                                )}
-                                            </div>
-
-                                            {/* Elective Toggle Button */}
-                                            {isElective ? (
-                                                <button
-                                                    type="button"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        toggleElective(course.id);
-                                                    }}
-                                                    className={`px-2 py-0.5 border flex items-center gap-1 uppercase tracking-wider text-[9px] transition-colors ${
-                                                        isSelected
-                                                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 hover:bg-emerald-500/30'
-                                                            : 'bg-white/5 text-slate-300 border-white/15 hover:border-white/30 hover:text-white'
-                                                    }`}
-                                                >
-                                                    {isSelected ? (
-                                                        <>
-                                                            <Check className="w-2.5 h-2.5" />
-                                                            <span>In Plan</span>
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <Plus className="w-2.5 h-2.5" />
-                                                            <span>Add to Plan</span>
-                                                        </>
-                                                    )}
-                                                </button>
-                                            ) : (
-                                                <span className="text-slate-500 uppercase tracking-widest text-[9px] flex items-center gap-0.5">
-                                                    <span>Inspect</span>
-                                                    <ChevronRight className="w-2.5 h-2.5" />
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </section>
-                );
-            })}
+                            {courses.length === 0 ? (
+                                <p className="pt-3 text-base text-ink-muted">No courses in this semester.</p>
+                            ) : (
+                                <div className="grid grid-cols-1 gap-3 pt-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                                    {courses.map((course) => (
+                                        <CourseCard
+                                            key={course.id}
+                                            course={course}
+                                            state={getCourseState(course, activeCourses, selectedElectiveIds)}
+                                            isSelected={selectedElectiveIds.includes(course.id)}
+                                            onOpen={openCourseDrawer}
+                                            onToggleElective={toggleElective}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </section>
+                    );
+                })}
             </div>
         </div>
     );

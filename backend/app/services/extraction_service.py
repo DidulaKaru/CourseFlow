@@ -92,6 +92,10 @@ class JobStateError(ExtractionJobError):
     """The job is not in a state that allows the requested action."""
 
 
+class DocumentNotStoredError(ExtractionJobError):
+    """The job exists but its original file was not kept (uploaded before CF-208)."""
+
+
 # ==========================================
 # Helpers
 # ==========================================
@@ -109,6 +113,9 @@ def to_extraction_job(job: ExtractionJobRecord) -> ExtractionJob:
         confidence_scores=job.confidence_scores,
         error_message=job.error_message,
         committed_course_id=job.committed_course_id,
+        uploaded_by=job.uploaded_by,
+        committed_by=job.committed_by,
+        has_document=bool(job.has_document),
         created_at=job.created_at,
         updated_at=job.updated_at,
     )
@@ -158,22 +165,27 @@ def _get_job(db: Session, job_id: str, *, for_update: bool = False) -> Extractio
 
 
 def submit_document(
-    db: Session, document: bytes, filename: str | None, content_type: str | None
+    db: Session, document: bytes, filename: str | None, content_type: str | None, *, uploaded_by: str
 ) -> tuple[ExtractionJob, bool]:
     """Register an upload as a PENDING job; return it and whether it still needs processing.
 
     Identical bytes reuse their existing job (no reprocessing) unless that job FAILED or stalled
     (see ``STALE_JOB_AFTER``), in which case the same job is reset to PENDING and tried again.
+    The file itself is stored with the job; a reused job uploaded before CF-208 gets it attached.
     """
     media_type = validate_document(document, content_type)
     file_hash = hashlib.sha256(document).hexdigest()
 
     job = db.scalar(select(ExtractionJobRecord).where(ExtractionJobRecord.file_hash == file_hash))
     if job is not None and not _is_retryable(job):
+        if not job.has_document:
+            _backfill_document(db, job, document, uploaded_by)
         return to_extraction_job(job), False
     if job is None:
         job = ExtractionJobRecord(file_hash=file_hash)
         db.add(job)
+    job.document = document
+    job.uploaded_by = uploaded_by
     job.filename = _display_filename(filename)
     job.content_type = media_type
     job.status = ExtractionJobStatus.PENDING.value
@@ -193,6 +205,14 @@ def submit_document(
         return to_extraction_job(existing), False
     db.refresh(job)
     return to_extraction_job(job), True
+
+
+def _backfill_document(db: Session, job: ExtractionJobRecord, document: bytes, uploaded_by: str) -> None:
+    """Attach the bytes to a job stored before CF-208 without touching its review state."""
+    job.document = document
+    job.uploaded_by = job.uploaded_by or uploaded_by
+    db.commit()
+    db.refresh(job)
 
 
 def process_job(
@@ -229,7 +249,28 @@ def get_job(db: Session, job_id: str) -> ExtractionJob:
     return to_extraction_job(_get_job(db, job_id))
 
 
-def commit_job(db: Session, job_id: str, review: ExtractionCommitRequest) -> ExtractionCommitResult:
+def list_jobs(db: Session, *, status: ExtractionJobStatus | None, limit: int) -> list[ExtractionJob]:
+    """Return up to ``limit`` jobs, newest first, optionally only those in ``status``."""
+    query = select(ExtractionJobRecord)
+    if status is not None:
+        query = query.where(ExtractionJobRecord.status == status.value)
+    query = query.order_by(ExtractionJobRecord.created_at.desc(), ExtractionJobRecord.id).limit(limit)
+    return [to_extraction_job(job) for job in db.scalars(query)]
+
+
+def get_job_document(db: Session, job_id: str) -> tuple[bytes, ExtractionJob]:
+    """Return the stored upload of a job together with the job (for its filename and content type)."""
+    job = _get_job(db, job_id)
+    if job.document is None:
+        raise DocumentNotStoredError(
+            "The original document for this job was not kept. Upload the same file again to attach it."
+        )
+    return job.document, to_extraction_job(job)
+
+
+def commit_job(
+    db: Session, job_id: str, review: ExtractionCommitRequest, *, committed_by: str
+) -> ExtractionCommitResult:
     """Write the reviewed course and mark the job COMMITTED in a single transaction.
 
     Raises ``course_service.CourseServiceError`` when the reviewed course breaks a catalog rule;
@@ -243,5 +284,7 @@ def commit_job(db: Session, job_id: str, review: ExtractionCommitRequest) -> Ext
             f"Only jobs that are ready for review (EXTRACTED) can be committed; this job is {job.status}."
         )
 
+    # Part of the ingestion transaction: a failed commit rolls this back with everything else.
+    job.committed_by = committed_by
     course = ingestion_service.ingest_reviewed_course(db, job, review)
     return ExtractionCommitResult(job=to_extraction_job(job), course=course_service.to_admin_course(course))

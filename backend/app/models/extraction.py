@@ -2,7 +2,8 @@
 
 import uuid
 
-from sqlalchemy import Column, DateTime, ForeignKey, String, Text, func
+from sqlalchemy import Column, DateTime, ForeignKey, LargeBinary, String, Text, func
+from sqlalchemy.orm import column_property, deferred
 
 from app.core.database import Base
 from app.models.curriculum import JSONB_COMPAT
@@ -31,5 +32,10 @@ class ExtractionJob(Base):
         nullable=True,
         doc="Course written by the commit (COMMITTED jobs only)",
     )
+    # Deferred so job lists and polling never load the file; only the document download reads it (CF-208).
+    document = deferred(Column(LargeBinary, nullable=True, doc="Uploaded file bytes (null for jobs before CF-208)"))
+    has_document = column_property(document.expression.is_not(None))
+    uploaded_by = Column(String, nullable=True, doc="Username of the staff member who uploaded the document")
+    committed_by = Column(String, nullable=True, doc="Username of the staff member who committed the review")
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
