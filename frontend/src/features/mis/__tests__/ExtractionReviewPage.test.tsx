@@ -330,7 +330,7 @@ describe('ExtractionReviewPage (CF-215)', () => {
         vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL }));
         serve({
             [`GET ${JOB_URL}`]: () => jsonResponse({ success: true, data: readyJob('CE', { hasDocument: true }) }),
-            [`GET ${JOB_URL}/document`]: () => new Response(new Blob(['%PDF-1.7']), { status: 200 }),
+            [`GET ${JOB_URL}/document`]: () => new Response(new TextEncoder().encode('%PDF-1.7'), { status: 200 }),
         });
         await open();
 

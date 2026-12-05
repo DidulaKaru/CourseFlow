@@ -136,7 +136,7 @@ export async function fetchJobDocument(jobId: string, contentType: string): Prom
     if (!response.ok) {
         return { ok: false, missing: false, message: "We couldn't load the document. Please try again." };
     }
-    const bytes = await response.blob();
+    const bytes = await response.arrayBuffer();
     // Declare the job's type so the browser's PDF viewer renders it rather than offering a download.
     return { ok: true, blob: new Blob([bytes], { type: contentType }) };
 }

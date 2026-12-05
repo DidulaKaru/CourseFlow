@@ -210,7 +210,7 @@ describe('review API (CF-215)', () => {
     });
 
     it('downloads the stored document typed as the job content type', async () => {
-        fetchMock.mockResolvedValue(new Response(new Blob(['%PDF-1.7']), { status: 200 }));
+        fetchMock.mockResolvedValue(new Response(new TextEncoder().encode('%PDF-1.7'), { status: 200 }));
 
         const result = await fetchJobDocument('job 1', 'application/pdf');
 

@@ -122,7 +122,7 @@ def test_every_revision_downgrades_to_empty_and_upgrades_again(database_url: str
         engine.dispose()
 
     alembic(database_url, "upgrade", "head")
-    assert "0003_extraction_jobs_table" in alembic(database_url, "current")
+    assert "0004_extraction_job_document" in alembic(database_url, "current")
 
 
 # ==========================================
