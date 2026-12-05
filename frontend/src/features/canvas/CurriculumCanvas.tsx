@@ -13,14 +13,14 @@ import {
 } from '@xyflow/react';
 import type { Edge, NodeMouseHandler } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Compass } from 'lucide-react';
+import { Map as MapIcon } from 'lucide-react';
 
 import { calculateLayout } from '@/core/layout';
 import { usePlannerStore } from '@/core/store';
-import { mockCourses } from '@/data/mockCourses';
+import { useProgramCourses } from '@/features/admin/store/catalogEditsStore';
 import type { Course } from '@/types/curriculum';
 import { CourseNode } from './components/CourseNode';
-import type { ExtendedCourseNodeData } from './components/CourseNode';
+import type { ExtendedCourseNodeData, NodeHighlightStatus } from './components/CourseNode';
 import { SwimlaneHeaderNode } from './components/SwimlaneHeader';
 import {
     applyGraphHighlights,
@@ -28,6 +28,10 @@ import {
     getUpstreamCourseIds,
     type AnyCanvasNode,
 } from './utils/graphHighlight';
+import {
+    calculateCanvasTranslateExtent,
+    getResponsiveViewport,
+} from './utils/viewport';
 
 // Register node types at module level
 const nodeTypes = {
@@ -36,9 +40,32 @@ const nodeTypes = {
 };
 
 const defaultEdgeOptions: Partial<Edge> = {
-    type: 'smoothstep',
+    type: 'default',
     animated: false,
 };
+
+const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+const HUD_BUTTON = `inline-flex min-h-9 min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface text-sm font-medium text-ink-muted transition-colors duration-150 ease-out motion-reduce:transition-none hover:bg-surface-muted hover:text-ink ${FOCUS_RING}`;
+
+const MINIMAP_COLORS: Record<NodeHighlightStatus, string> = {
+    normal: 'var(--color-line-strong)',
+    active: 'var(--color-accent-strong)',
+    upstream: 'var(--color-accent)',
+    downstream: 'var(--color-success)',
+    dimmed: 'var(--color-line)',
+};
+
+function getMiniMapNodeColor(node: AnyCanvasNode): string {
+    if (node.type !== 'courseNode') return 'var(--color-line)';
+    const status = (node.data as ExtendedCourseNodeData).highlightStatus ?? 'normal';
+    return MINIMAP_COLORS[status];
+}
+
+/** Camera moves are instant for people who ask the OS for reduced motion. */
+function cameraDuration(ms: number): number {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return ms;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms;
+}
 
 export interface CurriculumCanvasProps {
     courses?: Course[];
@@ -47,31 +74,43 @@ export interface CurriculumCanvasProps {
 }
 
 function InnerCurriculumCanvas({
-    courses = mockCourses,
-    programName = 'Computer Engineering',
+    courses: propCourses,
+    programName: propProgramName,
     className = '',
 }: CurriculumCanvasProps) {
     const { setViewport, getViewport, setCenter } = useReactFlow();
+
+    const activeProgramId = usePlannerStore((state) => state.activeProgramId);
+    const programCourses = useProgramCourses(activeProgramId);
+    const courses = propCourses ?? programCourses;
+    const programName =
+        propProgramName ??
+        (activeProgramId === 'electrical-eng' ? 'Electrical Engineering' : 'Computer Engineering');
 
     // Zustand store action to inspect course in slide-over drawer
     const openCourseDrawer = usePlannerStore((state) => state.openCourseDrawer);
     const closeCourseDrawer = usePlannerStore((state) => state.closeCourseDrawer);
     const inspectedCourse = usePlannerStore((state) => state.inspectedCourse);
 
-    // Selection and hover states
+    // Selection state
     const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
-    const [hoveredCourseId, setHoveredCourseId] = useState<string | null>(null);
     const [showMobileRadar, setShowMobileRadar] = useState(false);
 
-    // Active course is the hovered one (temporary focus), clicked one (locked focus), or drawer inspected
-    const activeCourseId = hoveredCourseId || selectedCourseId || inspectedCourse?.id || null;
+    // Only a deliberate choice focuses the graph. Hover never does: fading every other node as the pointer
+    // crossed the graph made the whole canvas flash (design-philosophy.md section 6).
+    const activeCourseId = selectedCourseId || inspectedCourse?.id || null;
 
     // 1. Calculate deterministic top-to-bottom layout from courses
     const layout = useMemo(() => {
         return calculateLayout(courses);
     }, [courses]);
 
-    // 2. React Flow node and edge state collections
+    // 2. Camera Translate Extent (Strictly bounds scrolling so viewport cannot scroll out of graph)
+    const translateExtent = useMemo(() => {
+        return calculateCanvasTranslateExtent(layout);
+    }, [layout]);
+
+    // 3. React Flow node and edge state collections
     const [nodes, setNodes, onNodesChange] = useNodesState<AnyCanvasNode>(layout.nodes);
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(layout.edges);
 
@@ -104,21 +143,9 @@ function InnerCurriculumCanvas({
     if (prevCourses !== courses) {
         setPrevCourses(courses);
         setSelectedCourseId(null);
-        setHoveredCourseId(null);
     }
 
-    // 4. Hover handlers
-    const handleNodeMouseEnter: NodeMouseHandler<AnyCanvasNode> = useCallback((_, node) => {
-        if (node.type === 'courseNode') {
-            setHoveredCourseId(node.id);
-        }
-    }, []);
-
-    const handleNodeMouseLeave: NodeMouseHandler<AnyCanvasNode> = useCallback(() => {
-        setHoveredCourseId(null);
-    }, []);
-
-    // 5. Selection handlers (click node to toggle selection, click canvas pane to deselect)
+    // 4. Selection handlers (click node to toggle selection, click canvas pane to deselect)
     const handleNodeClick: NodeMouseHandler<AnyCanvasNode> = useCallback(
         (_, node) => {
             if (node.type === 'courseNode' && 'course' in node.data) {
@@ -132,7 +159,6 @@ function InnerCurriculumCanvas({
 
     const handlePaneClick = useCallback(() => {
         setSelectedCourseId(null);
-        setHoveredCourseId(null);
         closeCourseDrawer();
     }, [closeCourseDrawer]);
 
@@ -142,39 +168,18 @@ function InnerCurriculumCanvas({
             const targetNode = layout.nodes.find((n) => n.id === inspectedCourse.id);
             if (targetNode) {
                 setCenter(targetNode.position.x + 120, targetNode.position.y + 55, {
-                    duration: 600,
+                    duration: cameraDuration(600),
                     zoom: Math.max(getViewport().zoom, 0.75),
                 });
             }
         }
     }, [inspectedCourse, layout.nodes, setCenter, getViewport]);
 
-    // 6. Responsive Viewport Scaling & Auto-Centering Engine
-    const getResponsiveViewport = useCallback((windowW: number) => {
-        const targetW = 1360; // 5 columns (1280px) + horizontal breathing margin
-        if (windowW < 768) {
-            // Mobile: keep cards 100% readable at zoom 0.75, centered on Semester 1 (first column)
-            // Students can pan freely across semesters horizontally & vertically
-            return { x: 20, y: 30, zoom: 0.75 };
-        }
-        if (windowW < 1024) {
-            // Tablets: zoom 0.72
-            return { x: 20, y: 30, zoom: 0.72 };
-        }
-        // Desktop / Widescreen: center the 5 columns cleanly
-        const horizontalPadding = 80;
-        const calculatedZoom = Math.min(1.0, (windowW - horizontalPadding) / targetW);
-        const zoom = Math.max(0.70, calculatedZoom);
-        const x = Math.max(20, (windowW - targetW * zoom) / 2);
-        const y = 30;
-        return { x, y, zoom };
-    }, []);
-
-    // Initial viewport calculation for React Flow
+    // 6. Initial Viewport Calculation for React Flow
     const initialViewport = useMemo(() => {
         if (typeof window === 'undefined') return { x: 40, y: 30, zoom: 0.95 };
         return getResponsiveViewport(window.innerWidth);
-    }, [getResponsiveViewport]);
+    }, []);
 
     // Live auto-fit on window resize or mobile orientation change
     useEffect(() => {
@@ -191,7 +196,7 @@ function InnerCurriculumCanvas({
 
         window.addEventListener('resize', handleResize);
         return () => window.removeEventListener('resize', handleResize);
-    }, [getResponsiveViewport, getViewport, setViewport]);
+    }, [getViewport, setViewport]);
 
     // Adapt viewport when courses dataset changes
     useEffect(() => {
@@ -199,27 +204,34 @@ function InnerCurriculumCanvas({
             const nextVp = getResponsiveViewport(window.innerWidth);
             setViewport(nextVp);
         }
-    }, [courses, getResponsiveViewport, setViewport]);
+    }, [courses, setViewport]);
 
     // Fit Graph Width action
     const handleFitWidth = useCallback(() => {
         if (typeof window === 'undefined') return;
         const nextVp = getResponsiveViewport(window.innerWidth);
-        setViewport(nextVp, { duration: 400 });
-    }, [getResponsiveViewport, setViewport]);
+        setViewport(nextVp, { duration: cameraDuration(400) });
+    }, [setViewport]);
 
     // 7. Smooth Jump to Semester Handler with responsive header offset
     const handleJumpToSemester = useCallback(
         (semesterY: number) => {
             const current = getViewport();
-            const headerOffset = typeof window !== 'undefined' && window.innerWidth < 640 ? 90 : 70;
+            const headerOffset =
+                typeof window === 'undefined'
+                    ? 85
+                    : window.innerWidth < 640
+                    ? 110
+                    : window.innerWidth < 1280
+                    ? 95
+                    : 85;
             setViewport(
                 {
                     x: current.x,
                     y: -semesterY * current.zoom + headerOffset,
                     zoom: current.zoom,
                 },
-                { duration: 400 }
+                { duration: cameraDuration(400) }
             );
         },
         [getViewport, setViewport]
@@ -232,57 +244,41 @@ function InnerCurriculumCanvas({
     }, [activeCourseId, courses]);
 
     return (
-        <div className={`relative w-full h-full bg-[#030508] skyrim-canvas-bg overflow-hidden ${className}`}>
-            {/* Top HUD: Program Info, Constellation Legend & Semester Jump Bar */}
-            <div className="absolute top-2 left-2 right-2 sm:right-auto sm:top-4 sm:left-4 z-10 flex flex-wrap items-center gap-2 sm:gap-3 bg-[#030508]/90 backdrop-blur-md px-3 py-1.5 sm:px-4 sm:py-2 rounded-sm border border-white/10 shadow-2xl pointer-events-auto max-w-[calc(100vw-1rem)] sm:max-w-none">
-                <div className="flex items-center gap-2">
-                    <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rotate-45 border border-white/60 bg-[var(--star-pip)] shadow-[0_0_6px_var(--constellation-beam)] shrink-0" />
-                    <span className="font-serif uppercase font-bold text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.15em] text-slate-200 whitespace-nowrap">
-                        {programName}
+        <div className={`relative h-full w-full overflow-hidden bg-canvas font-sans text-ink ${className}`}>
+            <div className="pointer-events-auto absolute left-2 right-16 top-2 z-10 flex max-w-[calc(100vw-5rem)] flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-surface px-3 py-2 shadow-sm sm:left-4 sm:right-auto sm:top-4 sm:max-w-none sm:px-4">
+                <div className="flex min-w-0 items-baseline gap-2">
+                    <span className="truncate font-display text-sm font-semibold text-ink">{programName}</span>
+                    <span className="shrink-0 text-sm tabular-nums text-ink-muted">{courses.length} courses</span>
+                </div>
+
+                <div className="hidden items-center gap-3 text-xs text-ink-muted sm:flex" aria-label="Graph legend">
+                    <span className="flex items-center gap-1.5">
+                        <span className="h-0.5 w-4 rounded-full bg-accent" aria-hidden="true" />
+                        Prerequisite
                     </span>
-                    <span className="text-white/20 text-xs font-mono">|</span>
-                    <span className="text-[11px] sm:text-xs font-mono text-slate-400 whitespace-nowrap">
-                        {courses.length} Courses
+                    <span className="flex items-center gap-1.5">
+                        <span className="h-0.5 w-4 rounded-full bg-success" aria-hidden="true" />
+                        Unlocks
                     </span>
                 </div>
 
-                <div className="h-4 w-[1px] bg-white/10 hidden md:block" />
-
-                {/* Skyrim Constellation Graph Highlight Legend */}
-                <div className="hidden sm:flex items-center gap-3 text-[11px] font-mono">
-                    <div className="flex items-center gap-1.5 text-cyan-300">
-                        <span className="w-1.5 h-1.5 rotate-45 bg-[#00F0FF] shadow-[0_0_6px_rgba(0,240,255,0.7)]" />
-                        <span>Prerequisite</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-emerald-300">
-                        <span className="w-1.5 h-1.5 rotate-45 bg-[#10B981] shadow-[0_0_6px_rgba(16,185,129,0.7)]" />
-                        <span>Unlocked</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-[var(--accent-primary)]">
-                        <span className="w-1.5 h-1.5 rotate-45 bg-[var(--constellation-beam)] shadow-[0_0_6px_var(--constellation-beam-glow)]" />
-                        <span>Active</span>
-                    </div>
-                </div>
-
-                <div className="h-4 w-[1px] bg-white/10 hidden lg:block" />
-
-                {/* Quick Semester Jump Pills with Mobile Horizontal Scroll */}
-                <div className="flex items-center gap-1 overflow-x-auto max-w-full pb-0.5 sm:pb-0 scrollbar-none">
+                <div className="flex max-w-full items-center gap-1.5 overflow-x-auto scrollbar-none">
                     <button
                         type="button"
                         onClick={handleFitWidth}
-                        className="px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-[var(--accent-primary)] hover:text-white hover:bg-white/10 rounded-none border border-[var(--accent-primary)]/40 hover:border-white/20 transition-colors cursor-pointer shrink-0"
-                        title="Fit entire constellation to screen width"
+                        className={`${HUD_BUTTON} px-3`}
+                        title="Fit the whole graph to the screen width"
                     >
-                        Fit Width
+                        Fit width
                     </button>
                     {layout.semesters.map((sem) => (
                         <button
                             key={`jump-${sem.semesterIndex}`}
                             type="button"
                             onClick={() => handleJumpToSemester(sem.y)}
-                            className="px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-400 hover:text-white hover:bg-white/10 rounded-none border border-transparent hover:border-white/15 transition-colors cursor-pointer shrink-0"
+                            className={`${HUD_BUTTON} px-2 tabular-nums`}
                             title={`Jump to Semester ${sem.semesterIndex}`}
+                            aria-label={`Jump to Semester ${sem.semesterIndex}`}
                         >
                             S{sem.semesterIndex}
                         </button>
@@ -290,60 +286,60 @@ function InnerCurriculumCanvas({
                 </div>
             </div>
 
-            {/* Mobile Radar Toggle Button */}
-            <div className="absolute top-2 right-2 md:hidden z-10">
+            <div className="absolute right-2 top-2 z-10 md:hidden">
                 <button
                     type="button"
                     onClick={() => setShowMobileRadar((prev) => !prev)}
-                    className="p-1.5 bg-[#030508]/90 border border-white/10 rounded-none text-slate-300 hover:text-white transition-colors shadow-lg"
-                    title="Toggle Armillary Radar Minimap"
-                    aria-label="Toggle Radar Minimap"
+                    className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface text-ink-muted shadow-sm hover:bg-surface-muted hover:text-ink ${FOCUS_RING}`}
+                    title="Show or hide the minimap"
+                    aria-label="Toggle minimap"
+                    aria-pressed={showMobileRadar}
                 >
-                    <Compass className="w-4 h-4" />
+                    <MapIcon className="h-5 w-5" aria-hidden="true" />
                 </button>
             </div>
 
-            {/* Active Selection Banner (Bottom Center) */}
             {activeCourse && (
-                <div className="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 sm:gap-3 bg-[#030508]/95 backdrop-blur-md px-3 py-1.5 sm:px-4 sm:py-2 rounded-sm border border-white/10 shadow-2xl text-xs text-slate-200 font-mono max-w-[calc(100vw-2rem)] truncate">
-                    <div className="flex items-center gap-1.5 sm:gap-2 truncate">
-                        <span className="font-bold text-[var(--accent-primary)] tracking-wider shrink-0">
+                <div className="absolute bottom-4 left-1/2 z-10 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-2 text-sm shadow-lg sm:bottom-6">
+                    <div className="flex min-w-0 items-baseline gap-2">
+                        <span className="shrink-0 font-medium tabular-nums tracking-wide text-accent-strong">
                             {activeCourse.code}
                         </span>
-                        <span className="text-slate-400 truncate max-w-[120px] sm:max-w-[220px]">
+                        <span className="max-w-[120px] truncate text-ink-muted sm:max-w-[220px]">
                             {activeCourse.title}
                         </span>
                     </div>
-                    <div className="h-3.5 w-[1px] bg-white/10 shrink-0" />
-                    <div className="flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-[11px] shrink-0">
-                        <span className="text-cyan-300">
-                            {upstreamCount} upstream
+                    <div className="hidden shrink-0 items-center gap-3 text-xs text-ink-muted sm:flex">
+                        <span className="flex items-center gap-1.5">
+                            <span className="h-0.5 w-3 rounded-full bg-accent" aria-hidden="true" />
+                            {upstreamCount} {upstreamCount === 1 ? 'prerequisite' : 'prerequisites'}
                         </span>
-                        <span className="text-slate-600">•</span>
-                        <span className="text-emerald-300">
-                            {downstreamCount} unlocked
+                        <span className="flex items-center gap-1.5">
+                            <span className="h-0.5 w-3 rounded-full bg-success" aria-hidden="true" />
+                            Unlocks {downstreamCount}
                         </span>
                     </div>
+                    <button
+                        type="button"
+                        onClick={() => openCourseDrawer(activeCourse)}
+                        className={`${HUD_BUTTON} shrink-0 border-accent bg-accent px-3 text-white hover:bg-accent-strong hover:text-white`}
+                        title="Open full course details"
+                    >
+                        Details
+                    </button>
                     {selectedCourseId && (
-                        <button
-                            type="button"
-                            onClick={handlePaneClick}
-                            className="ml-1 text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 px-1.5 sm:px-2 py-0.5 rounded-none border border-white/15 transition-colors shrink-0"
-                        >
+                        <button type="button" onClick={handlePaneClick} className={`${HUD_BUTTON} shrink-0 px-3`}>
                             Clear
                         </button>
                     )}
                 </div>
             )}
 
-            {/* React Flow Viewport */}
             <ReactFlow
                 nodes={nodes}
                 edges={edges}
                 onNodesChange={onNodesChange}
                 onEdgesChange={onEdgesChange}
-                onNodeMouseEnter={handleNodeMouseEnter}
-                onNodeMouseLeave={handleNodeMouseLeave}
                 onNodeClick={handleNodeClick}
                 onPaneClick={handlePaneClick}
                 nodeTypes={nodeTypes}
@@ -353,59 +349,33 @@ function InnerCurriculumCanvas({
                 zoomOnScroll={false}
                 zoomOnPinch={true}
                 panOnDrag={true}
+                translateExtent={translateExtent}
                 defaultViewport={initialViewport}
                 minZoom={0.12}
                 maxZoom={2.5}
                 nodesConnectable={false}
                 elementsSelectable={true}
                 proOptions={{ hideAttribution: true }}
-                className="w-full h-full"
+                className="h-full w-full"
             >
-                {/* Viewport Controls: Minimal Translucent Floating Glass Stack */}
                 <Controls
                     showInteractive={false}
-                    className="!bg-[#030508]/85 !backdrop-blur-md !border !border-white/10 !rounded-sm !shadow-2xl !p-0.5 [&>button]:!bg-transparent [&>button]:!border-b [&>button]:!border-white/10 [&>button]:!fill-slate-300 [&>button:hover]:!bg-white/10 [&>button:last-child]:!border-b-0 [&>button]:!rounded-none [&>button]:!w-7 [&>button]:!h-7 sm:[&>button]:!w-8 sm:[&>button]:!h-8"
+                    className="!overflow-hidden !rounded-xl !border !border-line !bg-surface !shadow-sm [&>button]:!h-9 [&>button]:!w-9 [&>button]:!border-b [&>button]:!border-line [&>button]:!bg-surface [&>button]:!fill-ink-muted [&>button]:!text-ink-muted [&>button:hover]:!bg-surface-muted [&>button:last-child]:!border-b-0"
                 />
 
-                {/* Celestial Dot Starfield Grid */}
-                <Background
-                    variant={BackgroundVariant.Dots}
-                    gap={24}
-                    size={1}
-                    color="rgba(255, 255, 255, 0.08)"
-                />
+                <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="var(--color-line-strong)" />
 
-                {/* Minimap: Celestial Armillary Radar (Visible on tablet/desktop, or toggled on mobile) */}
                 <MiniMap
-                    nodeColor={(n) => {
-                        if (n.type === 'swimlaneHeader') return 'rgba(255, 255, 255, 0.12)';
-                        const data = n.data as unknown as ExtendedCourseNodeData;
-                        if (data.highlightStatus === 'active') return '#00F0FF';
-                        if (data.highlightStatus === 'upstream') return '#38BDF8';
-                        if (data.highlightStatus === 'downstream') return '#10B981';
-                        if (data.highlightStatus === 'dimmed') return '#1E293B';
-
-                        const course = (n.data as { course?: Course })?.course;
-                        switch (course?.type) {
-                            case 'CORE':
-                                return '#E0F2FE';
-                            case 'ELECTIVE':
-                                return '#94A3B8';
-                            case 'CAPSTONE':
-                                return '#F59E0B';
-                            case 'LAB':
-                                return '#00F0FF';
-                            default:
-                                return '#64748B';
-                        }
-                    }}
-                    nodeStrokeWidth={1}
+                    nodeColor={getMiniMapNodeColor}
+                    nodeStrokeWidth={0}
+                    nodeBorderRadius={8}
                     zoomable
                     pannable
-                    className={`!bg-[#030508]/90 !backdrop-blur-md !border !border-white/10 !rounded-sm !shadow-2xl ${
+                    bgColor="var(--color-surface)"
+                    maskColor="color-mix(in srgb, var(--color-ink) 6%, transparent)"
+                    className={`!overflow-hidden !rounded-2xl !border !border-line !shadow-sm ${
                         showMobileRadar ? '!block' : '!hidden md:!block'
                     }`}
-                    maskColor="rgba(3, 5, 8, 0.85)"
                 />
             </ReactFlow>
         </div>

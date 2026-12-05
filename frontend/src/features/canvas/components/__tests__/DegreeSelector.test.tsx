@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, beforeEach } from 'vitest';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -128,7 +129,7 @@ describe('DegreeSelector Component (CF-115)', () => {
         container.remove();
     });
 
-    it('applies xl:max-w-none to desktop label and expanded width classes to dropdown menu', () => {
+    it('ellipsizes a long program name in the app bar and keeps the degree menu inside a 320px screen', () => {
         const container = document.createElement('div');
         document.body.appendChild(container);
         const root = createRoot(container);
@@ -137,10 +138,10 @@ describe('DegreeSelector Component (CF-115)', () => {
             root.render(<DegreeSelector />);
         });
 
-        // Verify desktop label class includes xl:max-w-none to avoid truncation
-        const desktopLabel = container.querySelector('button[data-testid="degree-selector-button"] span.hidden.sm\\:inline') as HTMLSpanElement;
-        expect(desktopLabel).not.toBeNull();
-        expect(desktopLabel.className).toContain('xl:max-w-none');
+        // The program name ends in an ellipsis instead of wrapping the app bar
+        const label = container.querySelector('[data-testid="degree-selector-label"]') as HTMLSpanElement;
+        expect(label).not.toBeNull();
+        expect(label.className).toContain('min-w-0');
 
         // Open custom dropdown
         const triggerBtn = container.querySelector('[data-testid="degree-selector-button"]') as HTMLButtonElement;
@@ -148,12 +149,40 @@ describe('DegreeSelector Component (CF-115)', () => {
             triggerBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         });
 
-        // Verify custom dropdown panel has expanded width classes (w-72 sm:w-84)
-        const dropdownMenu = container.querySelector('div.absolute.top-full') as HTMLDivElement;
+        // The menu fits full program names but is never wider than the viewport
+        const dropdownMenu = container.querySelector('[data-testid="degree-selector-menu"]') as HTMLDivElement;
         expect(dropdownMenu).not.toBeNull();
-        expect(dropdownMenu.className).toContain('w-72');
-        expect(dropdownMenu.className).toContain('sm:w-84');
-        expect(dropdownMenu.className).toContain('max-w-[calc(100vw-24px)]');
+        expect(dropdownMenu.className).toContain('w-80');
+        expect(dropdownMenu.className).toContain('max-w-[calc(100vw-1.5rem)]');
+        expect(dropdownMenu.querySelector('[aria-checked="true"]')?.textContent).toBe('Computer Engineering');
+
+        act(() => {
+            root.unmount();
+        });
+        container.remove();
+    });
+
+    it('closes dropdown when Escape key is pressed', () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const root = createRoot(container);
+
+        act(() => {
+            root.render(<DegreeSelector />);
+        });
+
+        const triggerBtn = container.querySelector('[data-testid="degree-selector-button"]') as HTMLButtonElement;
+        act(() => {
+            triggerBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        });
+
+        expect(container.querySelector('[data-testid="degree-selector-menu"]')).not.toBeNull();
+
+        act(() => {
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        });
+
+        expect(container.querySelector('[data-testid="degree-selector-menu"]')).toBeNull();
 
         act(() => {
             root.unmount();

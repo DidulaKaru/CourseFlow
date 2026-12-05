@@ -90,7 +90,7 @@ describe('Graph Dependency Highlighting Engine', () => {
     });
 
     describe('applyGraphHighlights', () => {
-        it('resets all nodes to normal and edges to non-animated when activeId is null', () => {
+        it('resets all nodes to normal and edges to resting line-strong curves when activeId is null', () => {
             const result = applyGraphHighlights(null, nodes, edges);
 
             for (const node of result.nodes) {
@@ -99,7 +99,9 @@ describe('Graph Dependency Highlighting Engine', () => {
 
             for (const edge of result.edges) {
                 expect(edge.animated).toBe(false);
-                expect(edge.style?.opacity).toBe(0.65);
+                expect(edge.style?.opacity).toBe(1);
+                expect(edge.style?.stroke).toBe('var(--color-line-strong)');
+                expect(edge.type).toBe('default');
             }
         });
 
@@ -116,24 +118,48 @@ describe('Graph Dependency Highlighting Engine', () => {
             expect(nodeMap.get('UNCONNECTED')).toBe('dimmed');
         });
 
-        it('highlights upstream and downstream edges with animation and dims unrelated edges', () => {
+        it('highlights prerequisite edges in accent and unlock edges in success, without continuous animation', () => {
             const result = applyGraphHighlights('C', nodes, edges);
 
             const edgeMap = new Map(result.edges.map((e) => [e.id, e]));
 
             // Upstream edges: e-A-B, e-B-C, e-E-C
-            expect(edgeMap.get('e-A-B')?.animated).toBe(true);
-            expect(edgeMap.get('e-A-B')?.style?.stroke).toBe('#06b6d4');
+            expect(edgeMap.get('e-A-B')?.animated).toBe(false);
+            expect(edgeMap.get('e-A-B')?.style?.stroke).toBe('var(--color-accent)');
 
-            expect(edgeMap.get('e-B-C')?.animated).toBe(true);
-            expect(edgeMap.get('e-B-C')?.style?.stroke).toBe('#06b6d4');
+            expect(edgeMap.get('e-B-C')?.animated).toBe(false);
+            expect(edgeMap.get('e-B-C')?.style?.stroke).toBe('var(--color-accent)');
 
-            expect(edgeMap.get('e-E-C')?.animated).toBe(true);
-            expect(edgeMap.get('e-E-C')?.style?.stroke).toBe('#06b6d4');
+            expect(edgeMap.get('e-E-C')?.animated).toBe(false);
+            expect(edgeMap.get('e-E-C')?.style?.stroke).toBe('var(--color-accent)');
 
             // Downstream edge: e-C-D
-            expect(edgeMap.get('e-C-D')?.animated).toBe(true);
-            expect(edgeMap.get('e-C-D')?.style?.stroke).toBe('#10b981');
+            expect(edgeMap.get('e-C-D')?.animated).toBe(false);
+            expect(edgeMap.get('e-C-D')?.style?.stroke).toBe('var(--color-success)');
+
+            for (const edge of result.edges) {
+                expect(edge.style?.opacity).toBe(1);
+                expect(edge.zIndex).toBe(1);
+            }
+        });
+
+        it('fades edges outside the active path to 30% and keeps their dash pattern', () => {
+            const dashedEdges: Edge[] = [
+                ...edges,
+                { id: 'e-coreq-D-UNCONNECTED', source: 'D', target: 'UNCONNECTED', style: { strokeDasharray: '5,5' } },
+            ];
+            const result = applyGraphHighlights('A', nodes, dashedEdges);
+
+            const edgeMap = new Map(result.edges.map((e) => [e.id, e]));
+
+            // E -> C is not on A's prerequisite or unlock path.
+            expect(edgeMap.get('e-E-C')?.style?.opacity).toBe(0.3);
+            expect(edgeMap.get('e-E-C')?.style?.stroke).toBe('var(--color-line-strong)');
+            expect(edgeMap.get('e-E-C')?.zIndex).toBe(0);
+
+            // A unlocks D, and D's co-requisite link stays dashed while highlighted.
+            expect(edgeMap.get('e-coreq-D-UNCONNECTED')?.style?.stroke).toBe('var(--color-success)');
+            expect(edgeMap.get('e-coreq-D-UNCONNECTED')?.style?.strokeDasharray).toBe('5,5');
         });
     });
 });

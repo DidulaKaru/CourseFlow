@@ -1,6 +1,12 @@
 import { useEffect } from 'react';
+import { useHashRoute } from '@/core/hashRoute';
 import { usePlannerStore } from '@/core/store';
 import { getProgram } from '@/data/mockCourses';
+import { CourseEditorModal } from '@/features/admin/components/CourseEditorModal';
+import { PrerequisiteEditorModal } from '@/features/admin/components/PrerequisiteEditorModal';
+import { useAdminSessionLifecycle } from '@/features/admin/hooks/useAdminSessionLifecycle';
+import { useProgramCourses } from '@/features/admin/store/catalogEditsStore';
+import { AdminPortal } from '@/features/admin/portal/AdminPortal';
 import { CurriculumCanvas } from '@/features/canvas/CurriculumCanvas';
 import { TopNav } from '@/features/canvas/components/TopNav';
 import { SemesterFeed } from '@/features/canvas/components/SemesterFeed';
@@ -12,8 +18,12 @@ export default function App() {
     const mobileViewMode = usePlannerStore((state) => state.mobileViewMode);
     const setMobileViewMode = usePlannerStore((state) => state.setMobileViewMode);
     const activeProgram = getProgram(activeProgramId);
+    const activeCourses = useProgramCourses(activeProgramId);
+    const route = useHashRoute();
+    // Runs on every screen so a faculty session refreshes and expires on time wherever the user is.
+    useAdminSessionLifecycle();
 
-    // Dynamic Theme Engine: Synchronize Skyrim Department Constellation ('ce' | 'ee')
+    // The department accent tokens in index.css switch on this attribute (ce teal, ee orange).
     useEffect(() => {
         if (typeof document !== 'undefined') {
             document.documentElement.dataset.department =
@@ -21,34 +31,48 @@ export default function App() {
         }
     }, [activeProgramId]);
 
-    // On mobile devices, default initial view mode to list for optimal readability
+    // Phones open on the semester list; the prerequisite map is an optional view there.
     useEffect(() => {
         if (typeof window !== 'undefined' && window.innerWidth < 768) {
             setMobileViewMode('list');
         }
     }, [setMobileViewMode]);
 
+    // Every faculty route belongs to the portal, which handles sign-in and role checks itself.
+    if (route.name !== 'planner') {
+        return (
+            <ErrorBoundary fallbackTitle="Something went wrong in the staff portal">
+                <AdminPortal />
+            </ErrorBoundary>
+        );
+    }
+
     return (
-        <ErrorBoundary fallbackTitle="CourseFlow System Disruption">
-            <div className="w-full h-screen overflow-hidden bg-[#030508] text-[#F8FAFC] flex flex-col relative skyrim-canvas-bg font-sans selection:bg-cyan-500/30 selection:text-cyan-200">
+        <ErrorBoundary>
+            <div className="flex min-h-dvh w-full flex-col bg-canvas font-sans text-ink">
                 <TopNav
-                    courses={activeProgram.courses}
+                    courses={activeCourses}
                     program={activeProgram}
                     totalCreditsRequired={activeProgram.totalCreditsRequired}
                 />
-                <main className="flex-1 w-full relative overflow-hidden">
-                    <ErrorBoundary fallbackTitle="Canvas Engine Disruption">
-                        {mobileViewMode === 'list' ? (
-                            <SemesterFeed />
-                        ) : (
-                            <CurriculumCanvas
-                                key={activeProgram.id}
-                                courses={activeProgram.courses}
-                                programName={activeProgram.name}
-                            />
-                        )}
-                    </ErrorBoundary>
+                <main className="relative min-h-64 w-full flex-1">
+                    {/* Absolutely filled so the map gets a definite size and the list scrolls inside it. */}
+                    <div className="absolute inset-0">
+                        <ErrorBoundary fallbackTitle="Something went wrong showing your courses">
+                            {mobileViewMode === 'list' ? (
+                                <SemesterFeed />
+                            ) : (
+                                <CurriculumCanvas
+                                    key={activeProgram.id}
+                                    courses={activeCourses}
+                                    programName={activeProgram.name}
+                                />
+                            )}
+                        </ErrorBoundary>
+                    </div>
                     <ModuleDetailsDrawer />
+                    <CourseEditorModal />
+                    <PrerequisiteEditorModal />
                 </main>
             </div>
         </ErrorBoundary>

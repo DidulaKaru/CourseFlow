@@ -1,13 +1,14 @@
 import { memo, useMemo } from 'react';
 import { Handle, Position } from '@xyflow/react';
 import type { NodeProps } from '@xyflow/react';
-import { AlertTriangle, Check, Plus } from 'lucide-react';
+import { CalendarCheck, Lock, Plus } from 'lucide-react';
 
 import { evaluatePlannedPrerequisite } from '@/core/algorithms/ast_evaluator';
 import type { CourseLayoutNode } from '@/core/layout';
 import { usePlannerStore } from '@/core/store';
-import { getProgramCourses } from '@/data/mockCourses';
-import type { CourseType } from '@/types/curriculum';
+import { EditCourseButton } from '@/features/admin/components/EditCourseButton';
+import { useProgramCourses } from '@/features/admin/store/catalogEditsStore';
+import type { Course, CourseType } from '@/types/curriculum';
 
 export type NodeHighlightStatus = 'normal' | 'active' | 'upstream' | 'downstream' | 'dimmed';
 
@@ -15,211 +16,181 @@ export interface ExtendedCourseNodeData {
     highlightStatus?: NodeHighlightStatus;
 }
 
-const TYPE_STYLES: Record<CourseType, { badge: string; label: string }> = {
-    CORE: {
-        badge: 'border-white/15 text-slate-300 bg-white/5',
-        label: 'CORE',
-    },
-    ELECTIVE: {
-        badge: 'border-white/15 text-slate-400 bg-white/5',
-        label: 'ELECTIVE',
-    },
-    CAPSTONE: {
-        badge: 'border-amber-500/30 text-amber-300 bg-amber-950/20',
-        label: 'CAPSTONE',
-    },
-    LAB: {
-        badge: 'border-cyan-500/30 text-cyan-300 bg-cyan-950/20',
-        label: 'LAB',
-    },
+const TYPE_LABELS: Record<CourseType, string> = {
+    CORE: 'Core',
+    ELECTIVE: 'Elective',
+    CAPSTONE: 'Capstone',
+    LAB: 'Lab',
 };
 
+type CourseNodeState =
+    | { kind: 'available' }
+    | { kind: 'planned' }
+    | { kind: 'locked'; label: string };
+
+const STATE_CARD_STYLES: Record<CourseNodeState['kind'], string> = {
+    available: 'bg-surface border-line',
+    planned: 'bg-accent-soft/40 border-accent',
+    locked: 'bg-surface-muted border-line',
+};
+
+// Graph focus wins over the course state so the selected path stays readable.
+const HIGHLIGHT_CARD_STYLES: Record<NodeHighlightStatus, string> = {
+    normal: '',
+    active: 'border-accent ring-2 ring-accent ring-offset-2 ring-offset-canvas shadow-md',
+    upstream: 'border-accent ring-1 ring-accent',
+    downstream: 'border-success ring-1 ring-success',
+    dimmed: 'opacity-30',
+};
+
+const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+const CHIP = 'inline-flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium';
+const HIDDEN_HANDLE = '!h-1.5 !w-1.5 !min-h-0 !min-w-0 !border-0 !bg-transparent hover:!shadow-none';
+const VISIBLE_HANDLE = '!h-2 !w-2 !min-h-0 !min-w-0 !rounded-full !border-0 !bg-line-strong hover:!shadow-none';
+
+function getLockedLabel(
+    missingCourseIds: readonly string[],
+    creditDeficit: number,
+    courses: readonly Course[]
+): string {
+    const [firstMissingId] = missingCourseIds;
+    if (firstMissingId !== undefined) {
+        const code = courses.find((c) => c.id === firstMissingId || c.code === firstMissingId)?.code ?? firstMissingId;
+        const others = missingCourseIds.length - 1;
+        return others > 0 ? `Needs ${code} +${others}` : `Needs ${code}`;
+    }
+    if (creditDeficit > 0) {
+        return `Needs ${creditDeficit} more credits`;
+    }
+    return 'Needs prerequisites';
+}
+
 /**
- * Custom React Flow Node Component for Curriculum Visualizer.
- * Skyrim Perk Tree aesthetic: Translucent glass, hairline borders, geometric handles.
- * All nodes maintain a strict, uniform height (110px) to guarantee clean handle and row alignment.
+ * Course card on the prerequisite graph. The 240×110 box is fixed by the layout grid, so the
+ * content is sized to fit: code · credits, a two-line title, then the type and state row.
  */
 export const CourseNode = memo(function CourseNode({
     data,
     selected,
 }: NodeProps<CourseLayoutNode>) {
     const { course, isMultiSemester, durationSemesters, spanWidth } = data;
-    const highlightStatus = (data as unknown as ExtendedCourseNodeData).highlightStatus ?? 'normal';
+    const highlightStatus = (data as ExtendedCourseNodeData).highlightStatus ?? 'normal';
 
-    // Zustand store reactive hooks
     const isSelectedElective = usePlannerStore((state) => state.isElectiveSelected(course.id));
     const toggleElective = usePlannerStore((state) => state.toggleElective);
     const selectedElectiveIds = usePlannerStore((state) => state.selectedElectiveIds);
+    const openCourseDrawer = usePlannerStore((state) => state.openCourseDrawer);
 
     const activeProgramId = usePlannerStore((state) => state.activeProgramId);
-    const activeCourses = useMemo(() => getProgramCourses(activeProgramId), [activeProgramId]);
+    const activeCourses = useProgramCourses(activeProgramId);
 
-    // Evaluate prospective prerequisite satisfiability in degree plan context
     const prereqEval = useMemo(() => {
-        return evaluatePlannedPrerequisite(
-            course,
-            activeCourses,
-            selectedElectiveIds
-        );
+        return evaluatePlannedPrerequisite(course, activeCourses, selectedElectiveIds);
     }, [course, activeCourses, selectedElectiveIds]);
 
-    const hasPrerequisites = course.prerequisiteRule !== null;
-    const isPrereqUnmet = hasPrerequisites && !prereqEval.isSatisfied;
+    const isElective = course.type === 'ELECTIVE';
+    const nodeState: CourseNodeState = !prereqEval.isSatisfied
+        ? {
+              kind: 'locked',
+              label: getLockedLabel(prereqEval.missingCourseIds, prereqEval.creditDeficit, activeCourses),
+          }
+        : isElective && isSelectedElective
+        ? { kind: 'planned' }
+        : { kind: 'available' };
 
-    const typeConfig = TYPE_STYLES[course.type] ?? TYPE_STYLES.CORE;
-
-    // Determine card dynamic border and atmospheric glass finish
-    let cardStyle = 'bg-[#070B12]/85 border-white/10 hover:border-[var(--node-border-highlight)] text-slate-200';
-
-    if (highlightStatus === 'dimmed') {
-        // Dimmed state from canvas hover/selection isolation
-        cardStyle = 'bg-[#030508]/60 border-white/5 text-slate-600 opacity-20 grayscale';
-    } else if (highlightStatus === 'active' || selected) {
-        // Active selected node: glowing department constellation beam border
-        cardStyle = 'bg-[#0A0F18]/95 border-[var(--constellation-beam)] ring-1 ring-[var(--constellation-beam)] shadow-[0_0_15px_var(--constellation-beam-glow)] text-white';
-    } else if (highlightStatus === 'upstream') {
-        // Upstream prerequisite dependency illuminated
-        cardStyle = 'bg-[#0A0F18]/95 border-[#00F0FF] ring-1 ring-[#00F0FF]/50 shadow-[0_0_12px_rgba(0,240,255,0.25)] text-white';
-    } else if (highlightStatus === 'downstream') {
-        // Downstream unlocked elective/dependent illuminated
-        cardStyle = 'bg-[#0A0F18]/95 border-[#10B981] ring-1 ring-[#10B981]/50 shadow-[0_0_12px_rgba(16,185,129,0.25)] text-white';
-    } else if (isPrereqUnmet) {
-        // Missing Prereqs: Translucent smoked background with etched warning border
-        cardStyle = 'bg-[#070B12]/60 border-red-500/40 text-slate-300 shadow-[0_0_8px_rgba(239,68,68,0.1)]';
-    } else if (isSelectedElective) {
-        // Selected elective: crisp emerald starlight hairline
-        cardStyle = 'bg-[#070B12]/90 border-emerald-500/40 ring-1 ring-emerald-500/20 text-slate-100';
-    }
+    const typeLabel = TYPE_LABELS[course.type] ?? TYPE_LABELS.CORE;
+    const stateLabel =
+        nodeState.kind === 'locked' ? nodeState.label : nodeState.kind === 'planned' ? 'Planned' : null;
+    const focusStatus: NodeHighlightStatus = selected && highlightStatus === 'normal' ? 'active' : highlightStatus;
 
     return (
         <div
             role="article"
             tabIndex={0}
-            aria-label={`${course.code}: ${course.title}, ${course.totalCredits} credits, ${typeConfig.label}`}
-            className={`relative rounded-sm border p-2.5 transition-all duration-200 select-none cursor-pointer flex flex-col justify-between backdrop-blur-sm ${cardStyle}`}
+            aria-label={`${course.code}: ${course.title}, ${course.totalCredits} credits, ${typeLabel}${
+                stateLabel ? `, ${stateLabel}` : ''
+            }`}
+            data-state={nodeState.kind}
+            onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openCourseDrawer(course);
+                }
+            }}
+            className={`relative flex cursor-pointer select-none flex-col justify-between rounded-2xl border p-3 font-sans shadow-sm transition-[opacity,border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none hover:shadow-md ${FOCUS_RING} ${STATE_CARD_STYLES[nodeState.kind]} ${HIGHLIGHT_CARD_STYLES[focusStatus]}`}
             style={{
                 width: spanWidth ?? 240,
                 height: 110,
             }}
             title={`${course.code}: ${course.title} — ${course.description || prereqEval.summary}`}
         >
-            {/* Primary Target Handle: incoming prerequisite connections from above (Top) */}
-            <Handle
-                type="target"
-                position={Position.Top}
-                id="top"
-                className="!w-2.5 !h-2.5 !rotate-45 !rounded-none !border !border-white/40 !-top-1.5 transition-transform hover:!scale-125 !bg-[var(--star-pip)] !shadow-[0_0_6px_var(--constellation-beam-glow)]"
-            />
+            <Handle type="target" position={Position.Top} id="top" className={`${VISIBLE_HANDLE} !-top-1`} />
+            <Handle type="target" position={Position.Left} id="left" className={HIDDEN_HANDLE} />
 
-            {/* Supplementary Target Handle for horizontal compatibility */}
-            <Handle
-                type="target"
-                position={Position.Left}
-                id="left"
-                className="!w-1.5 !h-1.5 !bg-white/20 !border-0 opacity-40 hover:opacity-100"
-            />
+            <EditCourseButton course={course} placement="node" />
 
-            {/* 1. Header: Course Code, Type Badge, Multi-Sem Indicator, and Credit Pill */}
-            <div className="flex items-center justify-between gap-1 mb-0.5">
-                <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                    <span className="font-mono font-semibold text-xs tracking-wider text-slate-100">
-                        {course.code}
-                    </span>
-                    <span
-                        className={`text-[9px] font-mono uppercase px-1.5 py-0.2 rounded-none border tracking-wider ${typeConfig.badge}`}
-                    >
-                        {typeConfig.label}
-                    </span>
-                    {isMultiSemester && (
-                        <span className="text-[9px] font-mono px-1 py-0.2 rounded-none bg-amber-500/10 text-amber-300 border border-amber-500/30">
-                            {durationSemesters}-Sem Spanning
-                        </span>
-                    )}
-                </div>
-
-                <span className="text-[10px] font-mono text-[var(--accent-primary)] font-medium shrink-0">
+            <div className="flex items-baseline justify-between gap-2 text-sm leading-5">
+                <span className="font-medium tabular-nums tracking-wide text-ink">{course.code}</span>
+                <span className="shrink-0 tabular-nums text-ink-muted">
                     {course.totalCredits} cr
+                    {isMultiSemester && ` · ${durationSemesters} semesters`}
                 </span>
             </div>
 
-            {/* 2. Body: Course Title (Strict 2-line clamp) */}
-            <div className="my-auto py-0.5">
-                <p
-                    className="text-[12px] font-normal leading-snug line-clamp-2 text-slate-300"
-                    title={`${course.code}: ${course.title}`}
-                >
-                    {course.title}
-                </p>
-            </div>
+            <p
+                className={`line-clamp-2 text-sm font-semibold leading-snug ${
+                    nodeState.kind === 'locked' ? 'text-ink-muted' : 'text-ink'
+                }`}
+            >
+                {course.title}
+            </p>
 
-            {/* 3. Footer: Direct Elective Plan Toggle & Prerequisite Status */}
-            <div className="mt-0.5 flex items-center justify-between gap-1 text-[10px]">
-                {course.type === 'ELECTIVE' ? (
+            <div className="flex items-center justify-between gap-2">
+                {nodeState.kind === 'locked' ? (
+                    <span
+                        className={`${CHIP} border-line bg-surface text-ink-muted`}
+                        title={prereqEval.summary}
+                        data-testid="course-state-locked"
+                    >
+                        <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{nodeState.label}</span>
+                    </span>
+                ) : (
+                    <span className="text-xs font-medium text-ink-subtle">{typeLabel}</span>
+                )}
+
+                {isElective && (
                     <button
                         type="button"
                         onClick={(e) => {
                             e.stopPropagation();
                             toggleElective(course.id);
                         }}
-                        className={`inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-none border transition-colors cursor-pointer ${
+                        className={`${CHIP} shrink-0 cursor-pointer transition-colors duration-150 ease-out motion-reduce:transition-none ${FOCUS_RING} ${
                             isSelectedElective
-                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
-                                : 'bg-white/5 text-slate-400 border-white/10 hover:border-white/20 hover:text-slate-200'
+                                ? 'border-accent bg-accent-soft text-accent-strong'
+                                : 'border-line bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink'
                         }`}
                         title={isSelectedElective ? 'Remove elective from plan' : 'Add elective to plan'}
+                        aria-pressed={isSelectedElective}
                     >
                         {isSelectedElective ? (
                             <>
-                                <Check className="w-2.5 h-2.5 text-emerald-400 stroke-[2.5]" />
-                                <span>In Plan</span>
+                                <CalendarCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Planned</span>
                             </>
                         ) : (
                             <>
-                                <Plus className="w-2.5 h-2.5 text-slate-400" />
-                                <span>Plan</span>
+                                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Add to plan</span>
                             </>
                         )}
                     </button>
-                ) : (
-                    <div />
-                )}
-
-                {/* Prerequisite status */}
-                {isPrereqUnmet ? (
-                    <span
-                        className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-none bg-red-950/20 text-red-400 border border-red-500/30"
-                        title={prereqEval.summary}
-                    >
-                        <AlertTriangle className="w-2.5 h-2.5 text-red-400 shrink-0" />
-                        <span className="line-clamp-1">Warning: Unmet</span>
-                    </span>
-                ) : hasPrerequisites ? (
-                    <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-none bg-white/5 text-slate-300 border border-white/10">
-                        <Check className="w-2.5 h-2.5 text-emerald-400" />
-                        <span>Prereqs Met</span>
-                    </span>
-                ) : (
-                    <span className="inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded-none bg-white/[0.02] text-slate-500 border border-white/5">
-                        <span>No Prereqs</span>
-                    </span>
                 )}
             </div>
 
-            {/* Primary Source Handle: outgoing unlocked connections downward (Bottom) */}
-            <Handle
-                type="source"
-                position={Position.Bottom}
-                id="bottom"
-                className="!w-2 !h-2 !rotate-45 !rounded-none !border !border-white/30 !bg-[var(--star-pip)] !-bottom-1 transition-transform hover:!scale-125"
-            />
-
-            {/* Supplementary Source Handle for horizontal compatibility */}
-            <Handle
-                type="source"
-                position={Position.Right}
-                id="right"
-                className="!w-1.5 !h-1.5 !bg-white/20 !border-0 opacity-40 hover:opacity-100"
-            />
+            <Handle type="source" position={Position.Bottom} id="bottom" className={`${VISIBLE_HANDLE} !-bottom-1`} />
+            <Handle type="source" position={Position.Right} id="right" className={HIDDEN_HANDLE} />
         </div>
     );
 });

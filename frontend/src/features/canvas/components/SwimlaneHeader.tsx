@@ -1,10 +1,11 @@
 import { memo, useMemo } from 'react';
 import type { NodeProps } from '@xyflow/react';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 import type { SwimlaneHeaderLayoutNode } from '@/core/layout';
 import { usePlannerStore, calculateSemesterCredits } from '@/core/store';
-import { getProgramCourses } from '@/data/mockCourses';
+import { useProgramCourses } from '@/features/admin/store/catalogEditsStore';
 import type { Course } from '@/types/curriculum';
 
 export interface SwimlaneHeaderProps {
@@ -17,14 +18,36 @@ export interface SwimlaneHeaderProps {
     style?: React.CSSProperties;
 }
 
-const ROMAN_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+type SemesterLoad = 'light' | 'good' | 'heavy';
 
-/**
- * Individual Semester Swimlane Header Card.
- * Modeled after Skyrim's celestial constellation equator horizon.
- * Features classical Roman numeral watermark, 'Cinzel' typography, hairline metallic dividers,
- * etched course count tags, and precision credit status indicators.
- */
+const LOAD_STATUS: Record<
+    SemesterLoad,
+    { label: string; Icon: LucideIcon; chip: string; meter: string; testId: string }
+> = {
+    light: {
+        label: 'Light load',
+        Icon: CircleAlert,
+        chip: 'bg-warning-soft text-warning',
+        meter: 'bg-warning',
+        testId: 'load-badge-underload',
+    },
+    good: {
+        label: 'Good load',
+        Icon: CircleCheck,
+        chip: 'bg-success-soft text-success',
+        meter: 'bg-success',
+        testId: 'load-badge-valid',
+    },
+    heavy: {
+        label: 'Heavy load',
+        Icon: TriangleAlert,
+        chip: 'bg-warning-soft text-warning',
+        meter: 'bg-warning',
+        testId: 'load-badge-overload',
+    },
+};
+
+/** Semester heading row: title, course count, credit total and a load status with icon and label. */
 export const SwimlaneHeader = memo(function SwimlaneHeader({
     semesterIndex,
     credits,
@@ -34,99 +57,48 @@ export const SwimlaneHeader = memo(function SwimlaneHeader({
     className = '',
     style,
 }: SwimlaneHeaderProps) {
-    const isUnderload = credits < minCredits;
-    const isOverload = credits > maxCredits;
-    const isValid = !isUnderload && !isOverload;
-
-    // Calculate percentage fill relative to 24 credit maximum
+    const load: SemesterLoad = credits < minCredits ? 'light' : credits > maxCredits ? 'heavy' : 'good';
+    const status = LOAD_STATUS[load];
     const meterPercentage = Math.min(100, Math.max(0, Math.round((credits / maxCredits) * 100)));
-    const roman = ROMAN_NUMERALS[semesterIndex - 1] ?? semesterIndex;
 
     return (
         <div
-            className={`relative overflow-hidden rounded-sm border backdrop-blur-md px-4 py-2.5 transition-all duration-200 select-none flex items-center justify-between gap-4 ${
-                isValid
-                    ? 'bg-[#070B12]/85 border-white/10 text-slate-200 hover:border-white/20'
-                    : isUnderload
-                    ? 'bg-[#070B12]/85 border-rose-500/40 text-slate-200 shadow-[0_0_12px_rgba(244,63,94,0.1)]'
-                    : 'bg-[#070B12]/85 border-amber-500/40 text-slate-200 shadow-[0_0_12px_rgba(245,158,11,0.1)]'
-            } ${className}`}
+            className={`flex select-none items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-5 py-2.5 font-sans text-ink shadow-sm ${className}`}
             style={style}
             data-testid={`swimlane-header-${semesterIndex}`}
         >
-            {/* Atmospheric Celestial Roman Numeral Watermark */}
-            <span
-                className="absolute left-3 top-1/2 -translate-y-1/2 font-serif font-black text-4xl sm:text-5xl text-white opacity-[0.04] pointer-events-none select-none tracking-widest"
-                aria-hidden="true"
-            >
-                {roman}
-            </span>
-
-            {/* 1. Left Section: Celestial Star Pip, Semester Title & Course Count */}
-            <div className="flex items-center gap-3 shrink-0 relative z-10">
-                <div className="w-2 h-2 rotate-45 border border-white/60 bg-[var(--star-pip)] shadow-[0_0_6px_var(--constellation-beam)]" />
-                <span className="font-serif uppercase font-bold text-xs tracking-[0.15em] text-slate-200">
+            <div className="flex shrink-0 items-baseline gap-3">
+                <h2 className="font-display text-lg font-semibold leading-tight text-ink">
                     Semester {semesterIndex}
-                </span>
-
+                </h2>
                 {courseCount !== undefined && (
-                    <span className="font-mono text-[9px] uppercase tracking-wider text-slate-400 bg-white/5 border border-white/10 px-1.5 py-0.2 rounded-none">
-                        {courseCount} Courses
+                    <span className="text-sm text-ink-muted">
+                        {courseCount} {courseCount === 1 ? 'course' : 'courses'}
                     </span>
                 )}
             </div>
 
-            {/* 2. Middle Section: Thin Workload Horizon Meter */}
-            <div className="flex-1 max-w-xs mx-4 hidden lg:block relative z-10">
-                <div className="flex justify-between items-center text-[9px] font-mono text-slate-400 uppercase tracking-widest mb-1">
-                    <span>Target: {minCredits} cr</span>
-                    <span>Max: {maxCredits} cr</span>
-                </div>
-                {/* Skyrim-inspired hairline skill bar */}
-                <div className="h-1 w-full bg-white/5 relative overflow-hidden rounded-none border border-white/10">
+            <div className="mx-4 hidden max-w-xs flex-1 md:block">
+                <p className="mb-1 text-xs text-ink-subtle">
+                    Aim for {minCredits}–{maxCredits} credits
+                </p>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted" aria-hidden="true">
                     <div
-                        className={`h-full transition-all duration-300 ease-out ${
-                            isValid
-                                ? 'bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.5)]'
-                                : isUnderload
-                                ? 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]'
-                                : 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]'
-                        }`}
+                        className={`h-full rounded-full transition-[width] duration-200 ease-out motion-reduce:transition-none ${status.meter}`}
                         style={{ width: `${meterPercentage}%` }}
                     />
                 </div>
             </div>
 
-            {/* 3. Right Section: Load Status Compliance Pill */}
-            <div className="flex items-center gap-2 shrink-0 relative z-10">
-                {isValid ? (
-                    <span
-                        className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-wider px-2 py-0.5 rounded-none border bg-emerald-950/20 text-emerald-300 border-emerald-500/30"
-                        data-testid="load-badge-valid"
-                    >
-                        <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                        <span>{credits} cr</span>
-                        <span className="text-[10px] text-emerald-400/80 hidden md:inline">• Valid Load</span>
-                    </span>
-                ) : isUnderload ? (
-                    <span
-                        className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-wider px-2 py-0.5 rounded-none border bg-rose-950/20 text-rose-300 border-rose-500/30"
-                        data-testid="load-badge-underload"
-                    >
-                        <AlertTriangle className="w-3 h-3 text-rose-400" />
-                        <span>{credits} / {minCredits} cr</span>
-                        <span className="text-[10px] text-rose-400/80 hidden md:inline">• Load &lt; {minCredits} cr</span>
-                    </span>
-                ) : (
-                    <span
-                        className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-wider px-2 py-0.5 rounded-none border bg-amber-950/20 text-amber-300 border-amber-500/30"
-                        data-testid="load-badge-overload"
-                    >
-                        <AlertTriangle className="w-3 h-3 text-amber-400" />
-                        <span>{credits} / {maxCredits} cr</span>
-                        <span className="text-[10px] text-amber-400/80 hidden md:inline">• Load &gt; {maxCredits} cr</span>
-                    </span>
-                )}
+            <div className="flex shrink-0 items-center gap-3">
+                <span className="text-sm font-medium tabular-nums text-ink">{credits} credits</span>
+                <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-medium ${status.chip}`}
+                    data-testid={status.testId}
+                >
+                    <status.Icon className="h-4 w-4" aria-hidden="true" />
+                    {status.label}
+                </span>
             </div>
         </div>
     );
@@ -142,7 +114,7 @@ export const SwimlaneHeaderNode = memo(function SwimlaneHeaderNode({
     const activeProgramId = usePlannerStore((state) => state.activeProgramId);
     const selectedElectiveIds = usePlannerStore((state) => state.selectedElectiveIds);
 
-    const activeCourses = useMemo(() => getProgramCourses(activeProgramId), [activeProgramId]);
+    const activeCourses = useProgramCourses(activeProgramId);
     const credits = useMemo(() => {
         return calculateSemesterCredits(semesterIndex, activeCourses, selectedElectiveIds);
     }, [semesterIndex, activeCourses, selectedElectiveIds]);

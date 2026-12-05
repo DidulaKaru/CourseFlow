@@ -1,10 +1,18 @@
 import { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Copy, Edit2, Plus, Trash2, Check } from 'lucide-react';
+import { ChevronDown, Copy, Pencil, Plus, Trash2, Check } from 'lucide-react';
 import { usePlannerStore } from '@/core/store';
+import type { StudyPlan } from '@/core/store';
+
+// A stable fallback: a fresh `[]` per read would make the store selector loop forever.
+const NO_PLANS: StudyPlan[] = [];
+
+const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+const ICON_BUTTON_BASE = `inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-muted hover:bg-surface-muted ${FOCUS_RING}`;
+const ICON_BUTTON = `${ICON_BUTTON_BASE} hover:text-ink`;
 
 export function PlanSelector() {
     const activeProgramId = usePlannerStore((state) => state.activeProgramId);
-    const plans = usePlannerStore((state) => state.plans[activeProgramId] ?? []);
+    const plans = usePlannerStore((state) => state.plans[activeProgramId] ?? NO_PLANS);
     const activePlanId = usePlannerStore((state) => state.activePlanId);
     const setActivePlan = usePlannerStore((state) => state.setActivePlan);
     const createPlan = usePlannerStore((state) => state.createPlan);
@@ -19,7 +27,7 @@ export function PlanSelector() {
 
     const activePlan = plans.find((p) => p.id === activePlanId) || plans[0];
 
-    // Close on click outside
+    // Close on click outside or Escape key
     useEffect(() => {
         const handleClickOutside = (e: MouseEvent) => {
             if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
@@ -27,8 +35,18 @@ export function PlanSelector() {
                 setEditingPlanId(null);
             }
         };
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setIsOpen(false);
+                setEditingPlanId(null);
+            }
+        };
         document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
+        window.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+            window.removeEventListener('keydown', handleKeyDown);
+        };
     }, []);
 
     const handleCreateNew = () => {
@@ -36,148 +54,157 @@ export function PlanSelector() {
         setIsOpen(false);
     };
 
-    const handleDuplicate = (planId: string, e: React.MouseEvent) => {
-        e.stopPropagation();
-        duplicatePlan(planId);
-    };
-
-    const handleDelete = (planId: string, e: React.MouseEvent) => {
-        e.stopPropagation();
+    const handleDelete = (planId: string) => {
         if (plans.length <= 1) return;
         deletePlan(planId);
     };
 
-    const handleStartRename = (planId: string, currentName: string, e: React.MouseEvent) => {
-        e.stopPropagation();
+    const handleStartRename = (planId: string, currentName: string) => {
         setEditingPlanId(planId);
         setEditName(currentName);
     };
 
     const handleSaveRename = (planId: string, e: React.FormEvent) => {
         e.preventDefault();
-        e.stopPropagation();
         if (editName.trim()) {
             renamePlan(planId, editName.trim());
         }
         setEditingPlanId(null);
     };
 
+    const activePlanName = activePlan ? activePlan.name : 'Study plan';
+
     return (
-        <div className="relative inline-flex items-center shrink-0" ref={dropdownRef} data-testid="plan-selector">
+        <div className="relative inline-flex min-w-0 items-center" ref={dropdownRef} data-testid="plan-selector">
             <button
                 type="button"
                 onClick={() => setIsOpen(!isOpen)}
-                className="inline-flex items-center gap-1 sm:gap-1.5 w-auto min-w-[90px] sm:min-w-[130px] max-w-[200px] px-2 sm:px-2.5 py-1 bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-mono uppercase tracking-wider border border-white/10 hover:border-white/20 transition-colors select-none text-left"
-                title="Select or manage study plan drafts"
+                className={`inline-flex min-h-11 w-auto min-w-[90px] max-w-[200px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-left text-sm font-medium text-ink hover:bg-surface-muted sm:min-w-[130px] ${FOCUS_RING}`}
+                title="Switch or manage your study plans"
+                aria-haspopup="true"
                 aria-expanded={isOpen}
+                aria-label={`Study plan: ${activePlanName}. Switch or manage plans`}
                 data-testid="plan-selector-button"
             >
-                <span className="w-1.5 h-1.5 rotate-45 bg-[var(--accent-primary)] shrink-0" />
-                <span className="truncate flex-1 font-medium text-slate-100">
-                    {activePlan ? activePlan.name : 'Study Plan'}
-                </span>
-                <ChevronDown className={`w-3 h-3 text-slate-400 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                <span className="min-w-0 flex-1 truncate">{activePlanName}</span>
+                <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-ink-muted transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                />
             </button>
 
             {isOpen && (
-                <div className="absolute top-full left-0 mt-1 w-64 bg-[#070B12]/95 backdrop-blur-md border border-white/15 shadow-2xl z-50 py-1 font-sans text-xs">
-                    <div className="px-3 py-1.5 border-b border-white/10 flex items-center justify-between text-[10px] font-mono uppercase tracking-widest text-slate-400">
-                        <span>Study Plans</span>
-                        <span>{plans.length} Draft{plans.length > 1 ? 's' : ''}</span>
+                <div
+                    className="absolute left-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-line bg-surface p-2 font-sans text-ink shadow-lg"
+                    data-testid="plan-selector-menu"
+                >
+                    <div className="flex items-baseline justify-between px-2 pt-1 pb-2 text-sm">
+                        <span className="font-medium text-ink-muted">Your plans</span>
+                        <span className="tabular-nums text-ink-subtle">
+                            {plans.length} {plans.length === 1 ? 'plan' : 'plans'}
+                        </span>
                     </div>
 
-                    <div className="max-h-56 overflow-y-auto divide-y divide-white/5">
+                    <ul className="max-h-72 space-y-1 overflow-y-auto">
                         {plans.map((plan) => {
                             const isCurrent = plan.id === activePlanId;
                             const isEditing = editingPlanId === plan.id;
+                            const electiveCount = plan.selectedElectiveIds.length;
 
                             return (
-                                <div
+                                <li
                                     key={plan.id}
-                                    onClick={() => {
-                                        if (!isEditing) {
-                                            setActivePlan(plan.id);
-                                            setIsOpen(false);
-                                        }
-                                    }}
-                                    className={`px-3 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-                                        isCurrent ? 'bg-white/10 text-white font-medium' : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                                    }`}
+                                    className={`flex items-center gap-1 rounded-xl ${isCurrent ? 'bg-accent-soft/60' : ''}`}
                                 >
                                     {isEditing ? (
-                                        <form onSubmit={(e) => handleSaveRename(plan.id, e)} className="flex items-center gap-1 flex-1">
+                                        <form
+                                            onSubmit={(e) => handleSaveRename(plan.id, e)}
+                                            className="flex flex-1 items-center gap-1 p-1"
+                                        >
                                             <input
                                                 type="text"
                                                 value={editName}
                                                 onChange={(e) => setEditName(e.target.value)}
                                                 autoFocus
-                                                className="bg-black/50 border border-white/30 text-white px-1.5 py-0.5 text-xs font-mono w-full focus:outline-none focus:border-[var(--constellation-beam)]"
+                                                aria-label="Plan name"
+                                                className="min-h-11 w-full min-w-0 rounded-xl border border-ink-subtle bg-surface px-3 text-base text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                                             />
-                                            <button
-                                                type="submit"
-                                                className="p-1 hover:bg-white/10 text-emerald-400"
-                                                title="Save"
-                                            >
-                                                <Check className="w-3 h-3" />
+                                            <button type="submit" className={ICON_BUTTON} aria-label="Save plan name">
+                                                <Check className="h-5 w-5 text-success" aria-hidden="true" />
                                             </button>
                                         </form>
                                     ) : (
                                         <>
-                                            <div className="flex items-center gap-2 truncate flex-1">
-                                                <div
-                                                    className={`w-1.5 h-1.5 rotate-45 shrink-0 ${
-                                                        isCurrent ? 'bg-[var(--constellation-beam)] shadow-[0_0_6px_var(--constellation-beam)]' : 'bg-white/20'
-                                                    }`}
-                                                />
-                                                <span className="truncate font-mono">{plan.name}</span>
-                                                <span className="text-[10px] text-slate-500 font-mono">
-                                                    ({plan.selectedElectiveIds.length} electives)
-                                                </span>
-                                            </div>
-
-                                            <div className="flex items-center gap-1 shrink-0 opacity-70 hover:opacity-100">
-                                                <button
-                                                    type="button"
-                                                    onClick={(e) => handleStartRename(plan.id, plan.name, e)}
-                                                    className="p-1 text-slate-400 hover:text-white"
-                                                    title="Rename plan"
-                                                >
-                                                    <Edit2 className="w-2.5 h-2.5" />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={(e) => handleDuplicate(plan.id, e)}
-                                                    className="p-1 text-slate-400 hover:text-white"
-                                                    title="Duplicate plan"
-                                                >
-                                                    <Copy className="w-2.5 h-2.5" />
-                                                </button>
-                                                {plans.length > 1 && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={(e) => handleDelete(plan.id, e)}
-                                                        className="p-1 text-slate-400 hover:text-red-400"
-                                                        title="Delete plan"
-                                                    >
-                                                        <Trash2 className="w-2.5 h-2.5" />
-                                                    </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setActivePlan(plan.id);
+                                                    setIsOpen(false);
+                                                }}
+                                                aria-current={isCurrent ? 'true' : undefined}
+                                                className={`flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-1 text-left ${FOCUS_RING}`}
+                                            >
+                                                {isCurrent ? (
+                                                    <Check className="h-4 w-4 shrink-0 text-accent-strong" aria-hidden="true" />
+                                                ) : (
+                                                    <span className="w-4 shrink-0" aria-hidden="true" />
                                                 )}
-                                            </div>
+                                                <span className="min-w-0">
+                                                    <span
+                                                        className={`block truncate text-base ${isCurrent ? 'font-semibold text-accent-strong' : 'font-medium text-ink'}`}
+                                                    >
+                                                        {plan.name}
+                                                    </span>
+                                                    <span className="block text-sm tabular-nums text-ink-muted">
+                                                        {electiveCount} {electiveCount === 1 ? 'elective' : 'electives'}
+                                                    </span>
+                                                </span>
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => handleStartRename(plan.id, plan.name)}
+                                                className={ICON_BUTTON}
+                                                title="Rename plan"
+                                                aria-label={`Rename ${plan.name}`}
+                                            >
+                                                <Pencil className="h-4 w-4" aria-hidden="true" />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => duplicatePlan(plan.id)}
+                                                className={ICON_BUTTON}
+                                                title="Duplicate plan"
+                                                aria-label={`Duplicate ${plan.name}`}
+                                            >
+                                                <Copy className="h-4 w-4" aria-hidden="true" />
+                                            </button>
+                                            {plans.length > 1 && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDelete(plan.id)}
+                                                    className={`${ICON_BUTTON_BASE} hover:text-danger`}
+                                                    title="Delete plan"
+                                                    aria-label={`Delete ${plan.name}`}
+                                                >
+                                                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                                </button>
+                                            )}
                                         </>
                                     )}
-                                </div>
+                                </li>
                             );
                         })}
-                    </div>
+                    </ul>
 
-                    <div className="p-2 border-t border-white/10">
+                    <div className="mt-2 border-t border-line pt-2">
                         <button
                             type="button"
                             onClick={handleCreateNew}
-                            className="w-full flex items-center justify-center gap-1.5 px-2 py-1.5 bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-mono uppercase tracking-wider border border-white/10 hover:border-white/20 transition-colors"
+                            className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-muted ${FOCUS_RING}`}
                         >
-                            <Plus className="w-3 h-3 text-[var(--accent-primary)]" />
-                            <span>Create New Plan</span>
+                            <Plus className="h-4 w-4 text-accent" aria-hidden="true" />
+                            <span>Create a new plan</span>
                         </button>
                     </div>
                 </div>

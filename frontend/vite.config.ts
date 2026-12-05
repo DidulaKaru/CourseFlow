@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
+import { resolveApiProxyTarget } from './src/core/devProxy.ts'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -19,12 +20,13 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        target: resolveApiProxyTarget(process.env),
         changeOrigin: true,
       },
     },
   },
   build: {
+    chunkSizeWarningLimit: 1500,
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -39,7 +41,9 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'jsdom',
+    // Node by default: jsdom setup dominated runtime (~85%). DOM/localStorage test files opt in
+    // with a `// @vitest-environment jsdom` docblock on line 1.
+    environment: 'node',
     alias: {
       '@react-pdf/renderer': '@react-pdf/renderer/lib/react-pdf.browser.js',
     },

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import { act } from 'react';
@@ -44,8 +45,8 @@ describe('PlanSelector Component', () => {
             toggleBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         });
 
-        expect(container.textContent).toContain('Study Plans');
-        expect(container.textContent).toContain('Create New Plan');
+        expect(container.textContent).toContain('Your plans');
+        expect(container.textContent).toContain('Create a new plan');
 
         act(() => {
             root.unmount();
@@ -70,7 +71,7 @@ describe('PlanSelector Component', () => {
 
         // Click create new plan button
         const createBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-            b.textContent?.includes('Create New Plan')
+            b.textContent?.includes('Create a new plan')
         );
         expect(createBtn).not.toBeUndefined();
 
@@ -104,6 +105,34 @@ describe('PlanSelector Component', () => {
         expect(toggleBtn.className).toContain('min-w-[90px]');
         expect(toggleBtn.className).toContain('sm:min-w-[130px]');
         expect(toggleBtn.className).toContain('max-w-[200px]');
+
+        act(() => {
+            root.unmount();
+        });
+        container.remove();
+    });
+
+    it('closes dropdown when Escape key is pressed', () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const root = createRoot(container);
+
+        act(() => {
+            root.render(<PlanSelector />);
+        });
+
+        const toggleBtn = container.querySelector('[data-testid="plan-selector-button"]') as HTMLButtonElement;
+        act(() => {
+            toggleBtn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        });
+
+        expect(container.textContent).toContain('Create a new plan');
+
+        act(() => {
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        });
+
+        expect(container.textContent).not.toContain('Create a new plan');
 
         act(() => {
             root.unmount();

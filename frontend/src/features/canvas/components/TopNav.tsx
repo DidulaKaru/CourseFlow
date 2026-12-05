@@ -1,8 +1,12 @@
-import { memo, useState, useEffect, useMemo } from 'react';
-import { Search, LayoutGrid, Network } from 'lucide-react';
+import { memo, useState, useEffect, useMemo, useRef } from 'react';
+import { CircleCheck, EllipsisVertical, GraduationCap, List, Network, Search } from 'lucide-react';
 import { usePlannerStore, calculateGraduationProgress } from '@/core/store';
-import { getProgram, getProgramCourses } from '@/data/mockCourses';
+import { getProgram } from '@/data/mockCourses';
+import { AdminAccessControl } from '@/features/admin/components/AdminAccessControl';
+import { ThemeToggle } from '@/features/common/ThemeToggle';
 import { ExportPdfButton } from '@/features/planner/components/ExportPdfButton';
+import { useProgramCourses } from '@/features/admin/store/catalogEditsStore';
+import { useMediaQuery } from '@/features/common/useMediaQuery';
 import type { Course, DegreeProgram } from '@/types/curriculum';
 import { DegreeSelector } from './DegreeSelector';
 import { PlanSelector } from './PlanSelector';
@@ -14,6 +18,167 @@ export interface TopNavProps {
     totalCreditsRequired?: number;
     className?: string;
     children?: React.ReactNode;
+}
+
+type ViewMode = 'list' | 'canvas';
+
+const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+const ICON_BUTTON = `inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl text-ink hover:bg-surface-muted ${FOCUS_RING}`;
+
+interface CreditProgressProps {
+    plannedCredits: number;
+    targetCredits: number;
+    isEligible: boolean;
+    testId: string;
+    className?: string;
+}
+
+function CreditProgress({ plannedCredits, targetCredits, isEligible, testId, className = '' }: CreditProgressProps) {
+    const fraction = Math.min(1, Math.max(0, plannedCredits / targetCredits));
+    const remaining = Math.max(0, targetCredits - plannedCredits);
+
+    return (
+        <div
+            className={`flex min-w-0 flex-col gap-1.5 ${isEligible ? 'text-success' : 'text-ink'} ${className}`}
+            data-testid={testId}
+        >
+            <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm tabular-nums">
+                <span>
+                    <span className="font-semibold">{plannedCredits}</span>
+                    <span className="text-ink-muted"> of {targetCredits} credits</span>
+                </span>
+                {isEligible ? (
+                    <span className="inline-flex items-center gap-1 font-medium">
+                        <CircleCheck className="h-4 w-4" aria-hidden="true" />
+                        Fully planned
+                    </span>
+                ) : (
+                    <span className="hidden text-ink-muted sm:inline">{remaining} to go</span>
+                )}
+            </div>
+            <div
+                role="progressbar"
+                aria-label="Planned credits"
+                aria-valuemin={0}
+                aria-valuemax={targetCredits}
+                aria-valuenow={plannedCredits}
+                aria-valuetext={`${plannedCredits} of ${targetCredits} credits planned`}
+                className="h-2 w-full overflow-hidden rounded-full bg-surface-muted"
+            >
+                <div
+                    className={`h-full w-full origin-left rounded-full transition-transform duration-250 ease-out ${isEligible ? 'bg-success' : 'bg-accent'}`}
+                    style={{ transform: `scaleX(${fraction})` }}
+                />
+            </div>
+        </div>
+    );
+}
+
+function ViewToggle({ mode, onChange, labelClassName }: { mode: ViewMode; onChange: (mode: ViewMode) => void; labelClassName: string }) {
+    const options: { value: ViewMode; label: string; ariaLabel: string; Icon: typeof List }[] = [
+        { value: 'list', label: 'List', ariaLabel: 'Semester list view', Icon: List },
+        { value: 'canvas', label: 'Map', ariaLabel: 'Prerequisite map view', Icon: Network },
+    ];
+    return (
+        <div role="group" aria-label="View" className="inline-flex shrink-0 gap-1 rounded-xl bg-surface-muted p-1">
+            {options.map(({ value, label, ariaLabel, Icon }) => {
+                const isActive = mode === value;
+                return (
+                    <button
+                        key={value}
+                        type="button"
+                        onClick={() => onChange(value)}
+                        aria-pressed={isActive}
+                        aria-label={ariaLabel}
+                        title={ariaLabel}
+                        className={`inline-flex min-h-11 min-w-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-medium transition-colors ${FOCUS_RING} ${
+                            isActive ? 'bg-surface text-accent-strong shadow-sm' : 'text-ink-muted hover:text-ink'
+                        }`}
+                    >
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                        <span className={labelClassName}>{label}</span>
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
+/** Phone overflow menu: view switch, PDF export and the faculty entry, so the app bar never wraps at 320px. */
+function MoreMenu({
+    mode,
+    onModeChange,
+    children,
+}: {
+    mode: ViewMode;
+    onModeChange: (mode: ViewMode) => void;
+    children?: React.ReactNode;
+}) {
+    const [isOpen, setIsOpen] = useState(false);
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const closeOnOutsidePointer = (event: PointerEvent) => {
+            if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false);
+        };
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setIsOpen(false);
+        };
+        document.addEventListener('pointerdown', closeOnOutsidePointer);
+        document.addEventListener('keydown', closeOnEscape);
+        return () => {
+            document.removeEventListener('pointerdown', closeOnOutsidePointer);
+            document.removeEventListener('keydown', closeOnEscape);
+        };
+    }, [isOpen]);
+
+    return (
+        <div ref={containerRef} className="relative">
+            <button
+                type="button"
+                onClick={() => setIsOpen((open) => !open)}
+                className={ICON_BUTTON}
+                aria-expanded={isOpen}
+                aria-controls="top-nav-more-menu"
+                aria-label="More options"
+                data-testid="top-nav-more-button"
+            >
+                <EllipsisVertical className="h-5 w-5" aria-hidden="true" />
+            </button>
+            {isOpen && (
+                <div
+                    id="top-nav-more-menu"
+                    className="absolute right-0 top-full z-40 mt-2 w-72 max-w-[calc(100vw-1.5rem)] space-y-3 rounded-2xl border border-line bg-surface p-3 text-ink shadow-lg"
+                    data-testid="top-nav-more-menu"
+                >
+                    <div className="space-y-2">
+                        <p className="text-sm font-medium text-ink-muted">View</p>
+                        <div className="flex">
+                            <ViewToggle
+                                mode={mode}
+                                onChange={(next) => {
+                                    onModeChange(next);
+                                    setIsOpen(false);
+                                }}
+                                labelClassName=""
+                            />
+                        </div>
+                    </div>
+                    <ExportPdfButton className="w-full" label="Download plan as PDF" />
+                    {children}
+                    <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
+                        <span className="text-sm text-ink-muted">Appearance</span>
+                        <ThemeToggle />
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                        <span className="text-sm text-ink-muted">Faculty staff</span>
+                        <AdminAccessControl />
+                    </div>
+                </div>
+            )}
+        </div>
+    );
 }
 
 export const TopNav = memo(function TopNav({
@@ -29,6 +194,8 @@ export const TopNav = memo(function TopNav({
     const setMobileViewMode = usePlannerStore((state) => state.setMobileViewMode);
 
     const [isSearchOpen, setIsSearchOpen] = useState(false);
+    // Phones get one compact row plus an overflow menu; each control still renders only once.
+    const isCompact = useMediaQuery('(max-width: 639.98px)');
 
     // Global keyboard shortcut: Cmd+K / Ctrl+K or '/' to toggle search dialog
     useEffect(() => {
@@ -50,175 +217,85 @@ export const TopNav = memo(function TopNav({
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, []);
 
-    // Resolve active program and course dataset
     const currentProgram = program ?? getProgram(activeProgramId);
-    const activeCourses = courses ?? getProgramCourses(activeProgramId);
+    const programCourses = useProgramCourses(activeProgramId);
+    const activeCourses = courses ?? programCourses;
     const targetCredits = totalCreditsRequired ?? currentProgram.totalCreditsRequired ?? 150;
 
-    // Calculate real-time graduation compliance reactively on selected electives change
     const progress = useMemo(() => {
         return calculateGraduationProgress(activeCourses, selectedElectiveIds, targetCredits);
     }, [activeCourses, selectedElectiveIds, targetCredits]);
 
-    const percentage = Math.min(
-        100,
-        Math.max(0, Math.round((progress.plannedCredits / targetCredits) * 100))
-    );
-
     return (
         <>
             <header
-                className={`w-full backdrop-blur-md bg-[#030508]/90 border-b border-white/10 z-30 select-none shadow-2xl flex flex-col ${className}`}
+                className={`relative z-30 w-full shrink-0 border-b border-line bg-surface pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] font-sans text-ink ${className}`}
                 data-testid="top-nav"
             >
-                {/* Primary HUD Row */}
-                <div className="h-14 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
-                    {/* Left Section: Brand Logo, Degree Selector, and Plan Selector */}
-                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                        {/* CourseFlow Brand Identity */}
-                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                            <div className="w-5 h-5 sm:w-6 sm:h-6 rotate-45 border border-white/20 bg-white/5 flex items-center justify-center shrink-0">
-                                <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rotate-45 bg-[var(--star-pip)] shadow-[0_0_8px_var(--constellation-beam)]" />
-                            </div>
-                            <span className="hidden sm:inline font-serif tracking-[0.15em] sm:tracking-[0.2em] font-semibold text-slate-100 text-xs sm:text-sm uppercase whitespace-nowrap">
-                                CourseFlow
+                <div className="flex min-h-14 items-center gap-2 px-3 py-1.5 sm:gap-3 sm:px-6">
+                    <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3" data-testid="top-nav-leading">
+                        <div className="hidden shrink-0 items-center gap-2 md:flex">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-white">
+                                <GraduationCap className="h-5 w-5" aria-hidden="true" />
                             </span>
+                            <span className="sr-only font-display text-base font-bold text-ink 2xl:not-sr-only">CourseFlow</span>
                         </div>
 
-                        <div className="h-4 sm:h-5 w-[1px] bg-white/10 hidden md:block shrink-0" />
-
-                        {/* Degree Switcher */}
                         <DegreeSelector />
-
-                        {/* Multi-Plan Draft Selector */}
-                        <PlanSelector />
+                        {!isCompact && <PlanSelector />}
                     </div>
 
-                    {/* Right Section: Search, View Mode Toggle, and Desktop Progress Bar */}
-                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                        {/* Search Action */}
+                    <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+                        <div className="hidden w-64 xl:flex">
+                            <CreditProgress
+                                plannedCredits={progress.plannedCredits}
+                                targetCredits={targetCredits}
+                                isEligible={progress.isEligible}
+                                testId="graduation-credit-counter"
+                                className="w-full"
+                            />
+                        </div>
+
                         <button
                             type="button"
                             onClick={() => setIsSearchOpen(true)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 text-xs font-mono transition-colors"
-                            title="Search modules (Ctrl+K)"
+                            className={`${ICON_BUTTON} px-2.5`}
+                            title="Search courses (Ctrl+K)"
                             aria-label="Search courses"
                         >
-                            <Search className="w-3.5 h-3.5 text-slate-400" />
-                            <span className="hidden lg:inline text-[11px]">Search</span>
-                            <kbd className="hidden xl:inline-block px-1 py-0.2 text-[9px] text-slate-500 bg-white/5 border border-white/10 uppercase">
-                                ⌘K
-                            </kbd>
+                            <Search className="h-5 w-5" aria-hidden="true" />
+                            <span className="hidden text-sm font-medium 2xl:inline">Search</span>
                         </button>
 
-                        {/* View Mode Toggle: Constellation Map vs Semester Feed */}
-                        <div className="inline-flex items-center border border-white/10 bg-white/5 p-0.5 text-xs font-mono">
-                            <button
-                                type="button"
-                                onClick={() => setMobileViewMode('canvas')}
-                                className={`px-2 py-0.5 flex items-center gap-1 transition-colors ${
-                                    mobileViewMode === 'canvas'
-                                        ? 'bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] border border-[var(--accent-primary)]/40 font-semibold'
-                                        : 'text-slate-400 hover:text-white border border-transparent'
-                                }`}
-                                title="Constellation Star Chart View"
-                                aria-label="Constellation view"
-                            >
-                                <Network className="w-3 h-3" />
-                                <span className="hidden sm:inline">Constellation</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setMobileViewMode('list')}
-                                className={`px-2 py-0.5 flex items-center gap-1 transition-colors ${
-                                    mobileViewMode === 'list'
-                                        ? 'bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] border border-[var(--accent-primary)]/40 font-semibold'
-                                        : 'text-slate-400 hover:text-white border border-transparent'
-                                }`}
-                                title="Semester List Feed View"
-                                aria-label="Semester list view"
-                            >
-                                <LayoutGrid className="w-3 h-3" />
-                                <span className="hidden sm:inline">Semester List</span>
-                            </button>
-                        </div>
-
-                        {/* Desktop Graduation Bar & PDF Button (Visible on 2xl and up, >= 1536px) */}
-                        <div className="hidden 2xl:flex items-center gap-3">
-                            <div
-                                className={`flex items-center gap-2.5 px-3 py-1 rounded-none border text-xs transition-colors shrink-0 ${
-                                    progress.isEligible
-                                        ? 'bg-emerald-950/40 border-emerald-500/30 text-emerald-200'
-                                        : 'bg-white/[0.03] border-white/10 text-slate-300'
-                                }`}
-                                data-testid="graduation-credit-counter"
-                            >
-                                <div className="flex items-center gap-2">
-                                    <div
-                                        className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rotate-45 border shrink-0 ${
-                                            progress.isEligible
-                                                ? 'border-emerald-400 bg-emerald-300 shadow-[0_0_8px_rgba(16,185,129,0.8)]'
-                                                : 'border-white/50 bg-[var(--star-pip)] shadow-[0_0_6px_var(--constellation-beam-glow)]'
-                                        }`}
-                                    />
-                                    <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
-                                        Plan:
-                                    </span>
-                                    <span className="font-mono font-semibold text-slate-100 text-xs tracking-wider">
-                                        {progress.plannedCredits}
-                                    </span>
-                                    <span className="font-mono text-slate-400 text-xs tracking-wider">
-                                        / {targetCredits} Credits
-                                    </span>
-                                </div>
-
-                                <div className="w-20 2xl:w-28 h-1.5 bg-white/10 relative overflow-hidden shrink-0 border border-white/20">
-                                    <div
-                                        className="h-full transition-all duration-300 ease-out bg-[var(--constellation-beam)] shadow-[0_0_8px_var(--constellation-beam-glow)]"
-                                        style={{ width: `${percentage}%` }}
-                                    />
-                                </div>
-
-                                <span className="font-mono font-bold text-slate-300 text-xs w-9 text-right">
-                                    {percentage}%
-                                </span>
-                            </div>
-
-                            {children}
-                            <ExportPdfButton />
-                        </div>
+                        {isCompact ? (
+                            <MoreMenu mode={mobileViewMode} onModeChange={setMobileViewMode}>
+                                {children}
+                            </MoreMenu>
+                        ) : (
+                            <>
+                                <ViewToggle mode={mobileViewMode} onChange={setMobileViewMode} labelClassName="hidden lg:inline" />
+                                {children}
+                                <ExportPdfButton />
+                                <ThemeToggle />
+                                <AdminAccessControl />
+                            </>
+                        )}
                     </div>
                 </div>
 
-                {/* Sub-Horizon (Visible on screens < 1536px: Mobile, Tablet, Laptops): Credit Meter & PDF Button */}
-                <div className="2xl:hidden px-3 sm:px-6 py-2 border-t border-white/10 bg-white/[0.02] flex items-center justify-between gap-3">
-                    <div
-                        className="flex items-center gap-2 flex-1 min-w-0"
-                        data-testid="graduation-credit-counter-mobile"
-                    >
-                        <div className="flex items-baseline gap-1 text-xs font-mono shrink-0">
-                            <span className="text-slate-400 text-[10px] uppercase">Plan:</span>
-                            <span className="font-semibold text-slate-100">{progress.plannedCredits}</span>
-                            <span className="text-slate-400">/{targetCredits} Credits</span>
-                            <span className="text-[10px] text-slate-400">({percentage}%)</span>
-                        </div>
-                        <div className="flex-1 h-1.5 bg-white/10 relative overflow-hidden border border-white/20 min-w-[50px] max-w-sm">
-                            <div
-                                className="h-full transition-all duration-300 ease-out bg-[var(--constellation-beam)]"
-                                style={{ width: `${percentage}%` }}
-                            />
-                        </div>
-                    </div>
-
-                    <ExportPdfButton className="!py-1 !px-2.5 !text-[10px]" />
+                <div className="flex items-center gap-3 border-t border-line px-3 py-2 sm:px-6 xl:hidden">
+                    {isCompact && <PlanSelector />}
+                    <CreditProgress
+                        plannedCredits={progress.plannedCredits}
+                        targetCredits={targetCredits}
+                        isEligible={progress.isEligible}
+                        testId="graduation-credit-counter-mobile"
+                        className="flex-1 sm:max-w-md"
+                    />
                 </div>
             </header>
 
-            {/* Course Search Modal */}
-            <CourseSearchModal
-                isOpen={isSearchOpen}
-                onClose={() => setIsSearchOpen(false)}
-            />
+            <CourseSearchModal isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
         </>
     );
 });

@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Root
+         * @description Root endpoint for top-level health verification.
+         */
+        get: operations["root__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -18,6 +38,262 @@ export interface paths {
         get: operations["health_check_api_health_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Faculty Login
+         * @description Exchange faculty credentials for a JWT bearer token.
+         */
+        post: operations["login_api_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Session
+         * @description Exchange a still-valid bearer token for a fresh one with a new expiry.
+         */
+        post: operations["refresh_api_auth_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Current Session
+         * @description Return the identity and permissions of the authenticated faculty user.
+         */
+        get: operations["me_api_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Courses
+         * @description Courses as stored in the database (including admin edits), ordered by recommendedSemester then id. With `programId`, only that program's courses; 404 if the program does not exist.
+         */
+        get: operations["list_courses_api_courses_get"];
+        put?: never;
+        /**
+         * Create Course
+         * @description Create a new course inside a degree program. The course ID equals its unique code.
+         */
+        post: operations["create_course_api_courses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses/{course_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Course
+         * @description One course as stored in the database, with its last modification time.
+         */
+        get: operations["get_course_api_courses__course_id__get"];
+        /**
+         * Replace Course
+         * @description Full update of a course's editable fields. Prerequisite rules use their own endpoint.
+         */
+        put: operations["replace_course_api_courses__course_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Course Fields
+         * @description Partial update: only the supplied fields change (contactHours merges per field).
+         */
+        patch: operations["patch_course_api_courses__course_id__patch"];
+        trace?: never;
+    };
+    "/api/courses/{course_id}/prerequisites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Prerequisite Rule
+         * @description The request body is the prerequisite AST itself (AND / OR branches, COURSE / CREDIT_THRESHOLD leaves). Rejected with 422 when nested deeper than 20 levels, an AND/OR node is empty, a leaf references an unknown course or the course itself, or the rule would create a circular dependency.
+         */
+        put: operations["replace_prerequisites_api_courses__course_id__prerequisites_put"];
+        post?: never;
+        /**
+         * Clear Prerequisite Rule
+         * @description Remove every prerequisite from the course (its rule becomes null).
+         */
+        delete: operations["clear_prerequisites_api_courses__course_id__prerequisites_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/courses/{course_id}/credit-distribution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Credit Distribution
+         * @description The request body is an array of {semesterIndex, creditsAllocated}: exactly one entry per semester the course spans, starting at its recommended semester, summing to its totalCredits.
+         */
+        put: operations["replace_credit_distribution_api_courses__course_id__credit_distribution_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extraction/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Syllabus Document
+         * @description Multipart field `file`: a PDF or DOCX of at most 15 MB. A new document returns 202 with a PENDING job that is processed in the background; poll the job until it is EXTRACTED or FAILED. Identical bytes return 200 with the existing job (a FAILED job is retried instead).
+         */
+        post: operations["upload_document_api_extraction_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extraction/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Extraction Jobs
+         * @description Most recent jobs first (by createdAt), optionally only those in one status. Never includes file bytes.
+         */
+        get: operations["list_extraction_jobs_api_extraction_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extraction/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Extraction Job
+         * @description Job status, extracted course data and per-field confidence scores (0.0 to 1.0).
+         */
+        get: operations["get_extraction_job_api_extraction_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extraction/jobs/{job_id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Uploaded Document
+         * @description The original file, served inline so reviewers can compare it with the extracted fields.
+         */
+        get: operations["get_extraction_job_document_api_extraction_jobs__job_id__document_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extraction/jobs/{job_id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Commit Reviewed Extraction
+         * @description Writes the reviewed course (fields, credit distribution and prerequisite rule) and marks the job COMMITTED in one transaction. Only EXTRACTED jobs can be committed. A new code creates the course in `programId`; an existing code replaces that course, which must already belong to `programId`.
+         */
+        post: operations["commit_extraction_job_api_extraction_jobs__job_id__commit_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -78,6 +354,262 @@ export interface paths {
          * @description Validates per-semester credit minimums (>= 18 credits), term caps, and prerequisite AST satisfiability.
          */
         post: operations["validate_plan_api_plans_validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Faculty Login
+         * @description Exchange faculty credentials for a JWT bearer token.
+         */
+        post: operations["login_api_v1_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Session
+         * @description Exchange a still-valid bearer token for a fresh one with a new expiry.
+         */
+        post: operations["refresh_api_v1_auth_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Current Session
+         * @description Return the identity and permissions of the authenticated faculty user.
+         */
+        get: operations["me_api_v1_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Courses
+         * @description Courses as stored in the database (including admin edits), ordered by recommendedSemester then id. With `programId`, only that program's courses; 404 if the program does not exist.
+         */
+        get: operations["list_courses_api_v1_courses_get"];
+        put?: never;
+        /**
+         * Create Course
+         * @description Create a new course inside a degree program. The course ID equals its unique code.
+         */
+        post: operations["create_course_api_v1_courses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Course
+         * @description One course as stored in the database, with its last modification time.
+         */
+        get: operations["get_course_api_v1_courses__course_id__get"];
+        /**
+         * Replace Course
+         * @description Full update of a course's editable fields. Prerequisite rules use their own endpoint.
+         */
+        put: operations["replace_course_api_v1_courses__course_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Course Fields
+         * @description Partial update: only the supplied fields change (contactHours merges per field).
+         */
+        patch: operations["patch_course_api_v1_courses__course_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/prerequisites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Prerequisite Rule
+         * @description The request body is the prerequisite AST itself (AND / OR branches, COURSE / CREDIT_THRESHOLD leaves). Rejected with 422 when nested deeper than 20 levels, an AND/OR node is empty, a leaf references an unknown course or the course itself, or the rule would create a circular dependency.
+         */
+        put: operations["replace_prerequisites_api_v1_courses__course_id__prerequisites_put"];
+        post?: never;
+        /**
+         * Clear Prerequisite Rule
+         * @description Remove every prerequisite from the course (its rule becomes null).
+         */
+        delete: operations["clear_prerequisites_api_v1_courses__course_id__prerequisites_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{course_id}/credit-distribution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Credit Distribution
+         * @description The request body is an array of {semesterIndex, creditsAllocated}: exactly one entry per semester the course spans, starting at its recommended semester, summing to its totalCredits.
+         */
+        put: operations["replace_credit_distribution_api_v1_courses__course_id__credit_distribution_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extraction/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Syllabus Document
+         * @description Multipart field `file`: a PDF or DOCX of at most 15 MB. A new document returns 202 with a PENDING job that is processed in the background; poll the job until it is EXTRACTED or FAILED. Identical bytes return 200 with the existing job (a FAILED job is retried instead).
+         */
+        post: operations["upload_document_api_v1_extraction_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extraction/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Extraction Jobs
+         * @description Most recent jobs first (by createdAt), optionally only those in one status. Never includes file bytes.
+         */
+        get: operations["list_extraction_jobs_api_v1_extraction_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extraction/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Extraction Job
+         * @description Job status, extracted course data and per-field confidence scores (0.0 to 1.0).
+         */
+        get: operations["get_extraction_job_api_v1_extraction_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extraction/jobs/{job_id}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Uploaded Document
+         * @description The original file, served inline so reviewers can compare it with the extracted fields.
+         */
+        get: operations["get_extraction_job_document_api_v1_extraction_jobs__job_id__document_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/extraction/jobs/{job_id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Commit Reviewed Extraction
+         * @description Writes the reviewed course (fields, credit distribution and prerequisite rule) and marks the job COMMITTED in one transaction. Only EXTRACTED jobs can be committed. A new code creates the course in `programId`; an existing code replaces that course, which must already belong to `programId`.
+         */
+        post: operations["commit_extraction_job_api_v1_extraction_jobs__job_id__commit_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -149,6 +681,149 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AdminCourse
+         * @description Course as returned to admin tools: the public contract plus audit metadata.
+         */
+        AdminCourse: {
+            /**
+             * Id
+             * @description Unique primary identifier (e.g., 'CO544')
+             */
+            id: string;
+            /**
+             * Code
+             * @description Official display code
+             */
+            code: string;
+            /**
+             * Title
+             * @description Full course title
+             */
+            title: string;
+            /**
+             * Description
+             * @description Course syllabus description
+             * @default
+             */
+            description: string;
+            /**
+             * Totalcredits
+             * @description Total academic credits
+             */
+            totalCredits: number;
+            /**
+             * Durationsemesters
+             * @description Duration in semesters (1 standard, 2+ capstone/spanning)
+             * @default 1
+             */
+            durationSemesters: number;
+            /**
+             * Recommendedsemester
+             * @description Recommended semester: 1 through 8
+             */
+            recommendedSemester: number;
+            /**
+             * Creditdistribution
+             * @description Credit distribution across semesters for multi-term courses
+             */
+            creditDistribution?: components["schemas"]["CreditDistribution"][];
+            /** @description Course classification */
+            type: components["schemas"]["CourseType"];
+            /**
+             * Prerequisiterule
+             * @description Prerequisite AST boolean formula
+             */
+            prerequisiteRule?: (components["schemas"]["CourseRuleNode"] | components["schemas"]["CreditThresholdRuleNode"] | components["schemas"]["LogicalRuleNode"]) | null;
+            /**
+             * Corequisites
+             * @description Course IDs required concurrently
+             */
+            corequisites?: string[];
+            /**
+             * Offeredsemesters
+             * @description Semester terms when course is offered
+             */
+            offeredSemesters?: components["schemas"]["SemesterTerm"][];
+            /**
+             * Syllabusobjectives
+             * @description Official learning objectives from syllabus
+             */
+            syllabusObjectives?: string[];
+            /** @description Weekly lecture, lab, and tutorial contact hours */
+            contactHours?: components["schemas"]["ContactHours"] | null;
+            /**
+             * Updatedat
+             * @description Last admin modification time
+             */
+            updatedAt?: string | null;
+        };
+        /**
+         * AuthenticatedUser
+         * @description Identity and permissions of the active session.
+         */
+        AuthenticatedUser: {
+            /** Username */
+            username: string;
+            role: components["schemas"]["UserRole"];
+            /** Permissions */
+            permissions?: string[];
+        };
+        /** Body_upload_document_api_extraction_upload_post */
+        Body_upload_document_api_extraction_upload_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_upload_document_api_v1_extraction_upload_post */
+        Body_upload_document_api_v1_extraction_upload_post: {
+            /** File */
+            file: string;
+        };
+        /**
+         * ContactHours
+         * @description Contact hours breakdown for lecture, lab, and tutorial.
+         */
+        ContactHours: {
+            /**
+             * Lecture
+             * @description Weekly lecture hours
+             * @default 0
+             */
+            lecture: number;
+            /**
+             * Lab
+             * @description Weekly practical lab hours
+             * @default 0
+             */
+            lab: number;
+            /**
+             * Tutorial
+             * @description Weekly tutorial hours
+             * @default 0
+             */
+            tutorial: number;
+        };
+        /**
+         * ContactHoursUpdate
+         * @description Partial contact hours: omitted fields keep their stored value (PATCH merge).
+         */
+        ContactHoursUpdate: {
+            /**
+             * Lecture
+             * @description Lecture hours
+             */
+            lecture?: number | null;
+            /**
+             * Lab
+             * @description Practical lab hours
+             */
+            lab?: number | null;
+            /**
+             * Tutorial
+             * @description Tutorial hours
+             */
+            tutorial?: number | null;
+        };
+        /**
          * Course
          * @description Course entity in the curriculum dependency graph.
          */
@@ -181,7 +856,7 @@ export interface components {
             totalCredits: number;
             /**
              * Durationsemesters
-             * @description Duration in semesters (1 standard, 2 capstone)
+             * @description Duration in semesters (1 standard, 2+ capstone/spanning)
              * @default 1
              */
             durationSemesters: number;
@@ -212,6 +887,117 @@ export interface components {
              * @description Semester terms when course is offered
              */
             offeredSemesters?: components["schemas"]["SemesterTerm"][];
+            /**
+             * Syllabusobjectives
+             * @description Official learning objectives from syllabus
+             */
+            syllabusObjectives?: string[];
+            /** @description Weekly lecture, lab, and tutorial contact hours */
+            contactHours?: components["schemas"]["ContactHours"] | null;
+        };
+        /**
+         * CourseCreate
+         * @description Create a new course inside a degree program (POST). The course ID equals its code.
+         */
+        CourseCreate: {
+            /**
+             * Code
+             * @description Unique official course code, e.g. CO544
+             */
+            code: string;
+            /** Title */
+            title: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Totalcredits */
+            totalCredits: number;
+            /**
+             * Durationsemesters
+             * @default 1
+             */
+            durationSemesters: number;
+            /** Recommendedsemester */
+            recommendedSemester: number;
+            type: components["schemas"]["CourseType"];
+            /** Offeredsemesters */
+            offeredSemesters?: components["schemas"]["SemesterTerm"][];
+            /** Corequisites */
+            corequisites?: string[];
+            /** Syllabusobjectives */
+            syllabusObjectives?: string[];
+            /** @description Null clears stored contact hours */
+            contactHours?: components["schemas"]["ContactHours"] | null;
+            /**
+             * Creditdistribution
+             * @description Per-semester credit split. Omit for single-semester courses (derived automatically); required when a multi-semester course changes credits, duration or start semester.
+             */
+            creditDistribution?: components["schemas"]["CreditDistribution"][] | null;
+            /**
+             * Programid
+             * @description Degree program that will own the course
+             */
+            programId: string;
+        };
+        /**
+         * CourseListResponse
+         * @description Standard success envelope for an admin course list.
+         */
+        CourseListResponse: {
+            /**
+             * Success
+             * @default true
+             * @constant
+             */
+            success: true;
+            /** Data */
+            data: components["schemas"]["AdminCourse"][];
+        };
+        /**
+         * CoursePatch
+         * @description Partial update (PATCH). Omitted fields are untouched; null is never a valid value.
+         */
+        CoursePatch: {
+            /**
+             * Code
+             * @description Optional echo of the course code (immutable)
+             */
+            code?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Totalcredits */
+            totalCredits?: number | null;
+            /** Durationsemesters */
+            durationSemesters?: number | null;
+            /** Recommendedsemester */
+            recommendedSemester?: number | null;
+            type?: components["schemas"]["CourseType"] | null;
+            /** Offeredsemesters */
+            offeredSemesters?: components["schemas"]["SemesterTerm"][] | null;
+            /** Corequisites */
+            corequisites?: string[] | null;
+            /** Syllabusobjectives */
+            syllabusObjectives?: string[] | null;
+            contactHours?: components["schemas"]["ContactHoursUpdate"] | null;
+            /** Creditdistribution */
+            creditDistribution?: components["schemas"]["CreditDistribution"][] | null;
+        };
+        /**
+         * CourseResponse
+         * @description Standard success envelope for admin course reads and mutations.
+         */
+        CourseResponse: {
+            /**
+             * Success
+             * @default true
+             * @constant
+             */
+            success: true;
+            data: components["schemas"]["AdminCourse"];
         };
         /**
          * CourseRuleNode
@@ -235,6 +1021,50 @@ export interface components {
          * @enum {string}
          */
         CourseType: "CORE" | "ELECTIVE" | "LAB" | "CAPSTONE";
+        /**
+         * CourseUpdate
+         * @description Full replacement of a course's editable fields (PUT).
+         *
+         *     Prerequisite rules are edited through the dedicated prerequisites endpoint, and the
+         *     course code is a permanent identifier, so neither can be changed here.
+         */
+        CourseUpdate: {
+            /**
+             * Code
+             * @description Optional echo of the course code. Codes are immutable; a different value is rejected.
+             */
+            code?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Totalcredits */
+            totalCredits: number;
+            /**
+             * Durationsemesters
+             * @default 1
+             */
+            durationSemesters: number;
+            /** Recommendedsemester */
+            recommendedSemester: number;
+            type: components["schemas"]["CourseType"];
+            /** Offeredsemesters */
+            offeredSemesters?: components["schemas"]["SemesterTerm"][];
+            /** Corequisites */
+            corequisites?: string[];
+            /** Syllabusobjectives */
+            syllabusObjectives?: string[];
+            /** @description Null clears stored contact hours */
+            contactHours?: components["schemas"]["ContactHours"] | null;
+            /**
+             * Creditdistribution
+             * @description Per-semester credit split. Omit for single-semester courses (derived automatically); required when a multi-semester course changes credits, duration or start semester.
+             */
+            creditDistribution?: components["schemas"]["CreditDistribution"][] | null;
+        };
         /**
          * CreditDistribution
          * @description Credit allocation for a specific semester in multi-semester courses.
@@ -362,6 +1192,190 @@ export interface components {
              */
             semestersCount: number;
         };
+        /**
+         * ExtractionCommitRequest
+         * @description The reviewer's corrected course, written to the catalog in one transaction.
+         *
+         *     A new code creates the course inside ``programId``; an existing code replaces that course's editable
+         *     fields (it must already belong to ``programId``). ``prerequisiteRule`` replaces the stored rule; null clears it.
+         */
+        ExtractionCommitRequest: {
+            /**
+             * Code
+             * @description Unique official course code, e.g. CO544
+             */
+            code: string;
+            /** Title */
+            title: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Totalcredits */
+            totalCredits: number;
+            /**
+             * Durationsemesters
+             * @default 1
+             */
+            durationSemesters: number;
+            /** Recommendedsemester */
+            recommendedSemester: number;
+            type: components["schemas"]["CourseType"];
+            /** Offeredsemesters */
+            offeredSemesters?: components["schemas"]["SemesterTerm"][];
+            /** Corequisites */
+            corequisites?: string[];
+            /** Syllabusobjectives */
+            syllabusObjectives?: string[];
+            /** @description Null clears stored contact hours */
+            contactHours?: components["schemas"]["ContactHours"] | null;
+            /**
+             * Creditdistribution
+             * @description Per-semester credit split. Omit for single-semester courses (derived automatically); required when a multi-semester course changes credits, duration or start semester.
+             */
+            creditDistribution?: components["schemas"]["CreditDistribution"][] | null;
+            /**
+             * Programid
+             * @description Degree program that will own the course
+             */
+            programId: string;
+            /**
+             * Prerequisiterule
+             * @description Reviewed prerequisite AST
+             */
+            prerequisiteRule?: (components["schemas"]["CourseRuleNode"] | components["schemas"]["CreditThresholdRuleNode"] | components["schemas"]["LogicalRuleNode"]) | null;
+        };
+        /**
+         * ExtractionCommitResponse
+         * @description Standard success envelope for a commit.
+         */
+        ExtractionCommitResponse: {
+            /**
+             * Success
+             * @default true
+             * @constant
+             */
+            success: true;
+            data: components["schemas"]["ExtractionCommitResult"];
+        };
+        /**
+         * ExtractionCommitResult
+         * @description The committed job together with the course as now stored.
+         */
+        ExtractionCommitResult: {
+            job: components["schemas"]["ExtractionJob"];
+            course: components["schemas"]["AdminCourse"];
+        };
+        /**
+         * ExtractionJob
+         * @description An uploaded syllabus document and what has been extracted from it so far.
+         */
+        ExtractionJob: {
+            /**
+             * Jobid
+             * @description UUID of the extraction job
+             */
+            jobId: string;
+            /**
+             * Filename
+             * @description Original uploaded file name
+             */
+            filename: string;
+            /**
+             * Contenttype
+             * @description MIME type of the uploaded document
+             */
+            contentType: string;
+            /**
+             * Filehash
+             * @description SHA256 of the file bytes; identical uploads share one job
+             */
+            fileHash: string;
+            status: components["schemas"]["ExtractionJobStatus"];
+            /**
+             * Extracteddata
+             * @description Extracted course fields and prerequisite AST (EXTRACTED and later)
+             */
+            extractedData?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Confidencescores
+             * @description Field name -> extraction confidence from 0.0 to 1.0
+             */
+            confidenceScores?: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Errormessage
+             * @description Why extraction failed (FAILED only)
+             */
+            errorMessage?: string | null;
+            /**
+             * Committedcourseid
+             * @description Course written by the commit (COMMITTED only)
+             */
+            committedCourseId?: string | null;
+            /**
+             * Uploadedby
+             * @description Staff username that uploaded the document
+             */
+            uploadedBy?: string | null;
+            /**
+             * Committedby
+             * @description Staff username that committed the review
+             */
+            committedBy?: string | null;
+            /**
+             * Hasdocument
+             * @description Whether the original file can be downloaded (jobs uploaded before CF-208 have none)
+             */
+            hasDocument: boolean;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+        };
+        /**
+         * ExtractionJobListResponse
+         * @description Standard success envelope for a list of extraction jobs, newest first.
+         */
+        ExtractionJobListResponse: {
+            /**
+             * Success
+             * @default true
+             * @constant
+             */
+            success: true;
+            /** Data */
+            data: components["schemas"]["ExtractionJob"][];
+        };
+        /**
+         * ExtractionJobResponse
+         * @description Standard success envelope for a single extraction job.
+         */
+        ExtractionJobResponse: {
+            /**
+             * Success
+             * @default true
+             * @constant
+             */
+            success: true;
+            data: components["schemas"]["ExtractionJob"];
+        };
+        /**
+         * ExtractionJobStatus
+         * @description Canonical job states: PENDING -> PROCESSING -> EXTRACTED (ready for review) -> COMMITTED, or FAILED.
+         * @enum {string}
+         */
+        ExtractionJobStatus: "PENDING" | "PROCESSING" | "EXTRACTED" | "COMMITTED" | "FAILED";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -382,6 +1396,16 @@ export interface components {
              * @description Child AST rules
              */
             children: (components["schemas"]["CourseRuleNode"] | components["schemas"]["CreditThresholdRuleNode"] | components["schemas"]["LogicalRuleNode"])[];
+        };
+        /**
+         * LoginRequest
+         * @description Credentials submitted to POST /auth/login.
+         */
+        LoginRequest: {
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
         };
         /**
          * PlanValidationRequest
@@ -514,6 +1538,32 @@ export interface components {
              */
             courseIds?: string[];
         };
+        /**
+         * TokenResponse
+         * @description JWT bearer token issued on login or refresh.
+         */
+        TokenResponse: {
+            /** Accesstoken */
+            accessToken: string;
+            /**
+             * Tokentype
+             * @default bearer
+             * @constant
+             */
+            tokenType: "bearer";
+            /**
+             * Expiresin
+             * @description Token lifetime in seconds
+             */
+            expiresIn: number;
+            user: components["schemas"]["AuthenticatedUser"];
+        };
+        /**
+         * UserRole
+         * @description Roles available to authenticated faculty staff.
+         * @enum {string}
+         */
+        UserRole: "ADMIN" | "FACULTY_REVIEWER";
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -536,6 +1586,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    root__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     health_check_api_health_get: {
         parameters: {
             query?: never;
@@ -553,6 +1623,825 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+        };
+    };
+    login_api_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_api_auth_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+        };
+    };
+    me_api_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthenticatedUser"];
+                };
+            };
+        };
+    };
+    list_courses_api_courses_get: {
+        parameters: {
+            query?: {
+                programId?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseListResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_course_api_courses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate or immutable course code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_course_api_courses__course_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_course_api_courses__course_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate or immutable course code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    patch_course_api_courses__course_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoursePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate or immutable course code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    replace_prerequisites_api_courses__course_id__prerequisites_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseRuleNode"] | components["schemas"]["CreditThresholdRuleNode"] | components["schemas"]["LogicalRuleNode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate or immutable course code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    clear_prerequisites_api_courses__course_id__prerequisites_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate or immutable course code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    replace_credit_distribution_api_courses__course_id__credit_distribution_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditDistribution"][];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate or immutable course code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    upload_document_api_extraction_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_document_api_extraction_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Identical file uploaded before; its existing job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionJobResponse"];
+                };
+            };
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionJobResponse"];
+                };
+            };
+            /** @description Not a PDF or DOCX document */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not faculty staff */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Document larger than 15 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_extraction_jobs_api_extraction_jobs_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ExtractionJobStatus"] | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionJobListResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not faculty staff */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_extraction_job_api_extraction_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionJobResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not faculty staff */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Extraction job not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_extraction_job_document_api_extraction_jobs__job_id__document_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The original uploaded file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": string;
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not faculty staff */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Extraction job not found, or its document was not kept */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    commit_extraction_job_api_extraction_jobs__job_id__commit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtractionCommitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionCommitResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not faculty staff */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Extraction job or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job not ready for commit, already committed, or the course conflicts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The reviewed course breaks a catalog rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -637,6 +2526,825 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    login_api_v1_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_api_v1_auth_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+        };
+    };
+    me_api_v1_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthenticatedUser"];
+                };
+            };
+        };
+    };
+    list_courses_api_v1_courses_get: {
+        parameters: {
+            query?: {
+                programId?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseListResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_course_api_v1_courses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate or immutable course code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_course_api_v1_courses__course_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_course_api_v1_courses__course_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate or immutable course code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    patch_course_api_v1_courses__course_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoursePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate or immutable course code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    replace_prerequisites_api_v1_courses__course_id__prerequisites_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseRuleNode"] | components["schemas"]["CreditThresholdRuleNode"] | components["schemas"]["LogicalRuleNode"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate or immutable course code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    clear_prerequisites_api_v1_courses__course_id__prerequisites_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate or immutable course code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    replace_credit_distribution_api_v1_courses__course_id__credit_distribution_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditDistribution"][];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Duplicate or immutable course code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    upload_document_api_v1_extraction_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_document_api_v1_extraction_upload_post"];
+            };
+        };
+        responses: {
+            /** @description Identical file uploaded before; its existing job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionJobResponse"];
+                };
+            };
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionJobResponse"];
+                };
+            };
+            /** @description Not a PDF or DOCX document */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not faculty staff */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Document larger than 15 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_extraction_jobs_api_v1_extraction_jobs_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ExtractionJobStatus"] | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionJobListResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not faculty staff */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_extraction_job_api_v1_extraction_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionJobResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not faculty staff */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Extraction job not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_extraction_job_document_api_v1_extraction_jobs__job_id__document_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The original uploaded file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": string;
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not faculty staff */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Extraction job not found, or its document was not kept */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    commit_extraction_job_api_v1_extraction_jobs__job_id__commit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtractionCommitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionCommitResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not faculty staff */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Extraction job or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Job not ready for commit, already committed, or the course conflicts */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The reviewed course breaks a catalog rule */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

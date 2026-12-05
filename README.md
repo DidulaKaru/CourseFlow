@@ -78,10 +78,11 @@ CourseFlow formalizes curriculum planning by treating an academic degree program
 | **State Management** | Zustand (persist middleware) | Reactive graph state and zero-login local-first persistence via `localStorage`. |
 | **Document Generation** | @react-pdf/renderer | Client-side reactive generation of exportable study plan PDFs. |
 | **Backend API** | Python (FastAPI), Uvicorn | Async high-performance REST API with Pydantic validation and type sync. |
+| **Faculty Authentication** | PyJWT, bcrypt | Stateless JWT sessions and salted password hashes for the faculty admin API only; students never log in. |
 | **Primary Database** | PostgreSQL with pgvector | Unified ACID relational storage, `JSONB` for AST trees, and vector embeddings. |
 | **Graph Mathematics Engine** | NetworkX & TypeScript | In-memory cycle detection, Kahn's topological sort, and critical path analysis. |
 | **Document Ingestion** | pdfplumber, DocTR / Tesseract | Deterministic PDF tabular parsing with OCR fallback for scanned syllabi. |
-| **Local SLM & Extraction** | Qwen 2.5 7B / Phi-3.5-mini via Instructor | Grammar-guided structured extraction converting syllabus text to AST JSON. |
+| **LLM Extraction** | Gemini API + Instructor | Schema-constrained extraction converting syllabus text to course fields and AST JSON. |
 
 ---
 
@@ -93,17 +94,12 @@ CourseFlow uses an agent-centric, context-sliced directory structure separating 
 courseflow/
 ├── .github/workflows/ci.yml       # Automated Typecheck, Lint, Test & Build gate
 ├── docs/                          # Durable architectural documentation
-│   ├── SYSTEM_STATE.md            # Live sprint ledger and system invariants
-│   ├── adr/                       # Architectural Decision Records (ADR-001)
+│   ├── SYSTEM_STATE.md            # Living status, roadmap and settled decisions
+│   ├── adr/                       # Architectural Decision Records (ADR-001, ADR-002)
 │   └── ARCHITECTURE.md            # Master architecture & technical specification
-├── plans/                         # Sprint 1 phase-by-phase implementation plans
-│   ├── Didula_Sprint1.md          # Lead Architect & Backend Developer
-│   ├── Malsha_Sprint1.md          # Frontend & Documentation Lead
-│   ├── Ishani_Sprint1.md          # QA & DevOps Lead
-│   └── Anuththara_Sprint1.md      # Database & AI Engineering Lead
 ├── backend/                       # Python FastAPI Backend Service
 │   ├── CONTEXT.md
-│   ├── app/                       # FastAPI application (main, config, api, models, schemas)
+│   ├── app/                       # FastAPI application (main, core/security, api, models, schemas, services)
 │   ├── alembic/                   # Database schema migrations
 │   ├── tests/                     # Pytest suite
 │   ├── scripts/                   # Database seed and startup scripts
@@ -131,25 +127,15 @@ courseflow/
 │           ├── CONTEXT.md
 │           ├── mock_course.json   # Day-1 component development mock
 │           └── programs/          # Standardized JSON curricula for degrees
-├── guide.md                       # Operational developer rulebook & Git guidelines
+├── CLAUDE.md / agents.md          # Operating rules for contributors and coding agents
+├── design-philosophy.md           # UI design system
 ├── package.json                   # Root monorepo workspace orchestrator
 └── README.md
 ```
 
 ---
 
-## 5. Team Task Allocation & Roles
-
-| Member | Official Role | Core Ownership Domains | Tech Stack | Sprint 1 Jira Tasks (Story Points) |
-| :--- | :--- | :--- | :--- | :--- |
-| **Didula** | Lead Architect & Backend Developer | System architecture, FastAPI REST API, graph algorithms (DFS cycle detection, Kahn's sort, Critical Path), AST evaluation engine, contract sync, PR code review & merge governance. | Python (FastAPI), NetworkX, Pydantic, TypeScript, Git | **CF-101 – CF-105** (23 SP - Completed [x]) |
-| **Malsha** | Frontend & Documentation Specialist | React Flow canvas visualizer, custom Tailwind CourseNode cards, 8-semester swimlane headers, module details drawer, client-side PDF export, Jira board management, Confluence/Markdown documentation. | React 18, TypeScript, Tailwind CSS v4, @xyflow/react, Zustand, @react-pdf/renderer | **CF-111 – CF-117** (31 SP) |
-| **Ishani** | QA & DevOps Engineer | Docker containerization, local development stack orchestration, GitHub Actions CI/CD workflows, automated testing suites (Pytest, Vitest/Playwright), pre-commit gates, code coverage reports. | Docker, GitHub Actions, Pytest, Vitest, Ruff, Husky | **CF-121 – CF-125** (23 SP) |
-| **Anuththara** | Database & AI Engineer | PostgreSQL schema design, Alembic migrations, initial 2-degree program seed data, pdfplumber syllabus parsing, local Ollama runtime (Qwen 2.5 7B), Instructor grammar-guided AST extraction. | PostgreSQL, pgvector, SQLAlchemy, Alembic, pdfplumber, Ollama, Instructor | **CF-131 – CF-135** (21 SP - Completed [x]) |
-
----
-
-## 6. Getting Started
+## 5. Getting Started
 
 ### Prerequisites
 
@@ -190,6 +176,27 @@ powershell -File backend/scripts/start_db.ps1
 cd backend && python scripts/seed_db.py
 ```
 
+### Faculty Admin Login
+
+Admin endpoints (`/api/v1/auth/*`, `/api/v1/courses/*`) need a faculty account. There are no default credentials; accounts come from environment variables:
+
+```powershell
+# 1. Generate a bcrypt hash (prompts for the password without echoing it)
+python backend/scripts/hash_password.py
+
+# 2. Put it in .env (single quotes: bcrypt hashes contain $)
+#    ADMIN_USERNAME=admin
+#    ADMIN_PASSWORD_HASH='<hash from step 1>'
+#    SECRET_KEY=<long random string; the default is refused in production>
+
+# 3. Apply schema migrations (adds courses.updated_at)
+cd backend && python -m alembic upgrade head
+#    A database created earlier by seed_db.py has no alembic_version table: run
+#    `python -m alembic stamp 0001_initial_curriculum_tables` once before `upgrade head`.
+```
+
+Then `POST /api/v1/auth/login` with `{ "username", "password" }` returns a bearer token (60 minutes). See `docs/adr/ADR-002-faculty-admin-authentication.md`.
+
 ### Quality Verification
 
 Before pushing code or opening a Pull Request, verify that all static checks pass:
@@ -208,21 +215,16 @@ python -m pytest backend/tests
 
 ---
 
-## 7. Phased Agile Roadmap (6 Sprints)
+## 6. Roadmap
 
-- **Sprint 1 (Active): Zero-Login Student Web App for 2 Degree Programs**
-  - **Sprint Window:** October 12, 2026 – November 01, 2026 (3 Weeks)
-  - **Sprint Goal:** Ship a working, zero-login Student Web App for 2 engineering degree programs (Computer Engineering & Electrical Engineering) rendering an 8-semester swimlane DAG canvas, interactive elective selection, >= 18 semester credit checks, 150 total credit validation, multi-semester split credits, and client-side PDF plan export. Complete Docker setup, database schema foundation, and CI/CD quality gates.
-  - **Backlog & Engineering Scope:** 14 User Stories (58 SP, US001–US014) | 22 Granular Jira Tasks (98 SP, CF-101–CF-135)
-  - **Target Epics:**
-    - `CF-EPIC-1`: Curriculum DAG Canvas & Dependency Visualizer (Lead: Malsha & Didula)
-    - `CF-EPIC-2`: Interactive Degree Planner & Constraint Engine (Lead: Didula & Malsha)
-    - `CF-EPIC-3`: Study Plan Export & Local Persistence (Lead: Malsha)
-    - `CF-EPIC-4`: Infrastructure, DevOps & Automated Quality Gates (Lead: Ishani)
-    - `CF-EPIC-5`: Database Architecture & Curriculum Data Modeling (Lead: Anuththara)
+Live status and the remaining task list are in [`docs/SYSTEM_STATE.md`](docs/SYSTEM_STATE.md); the product scope for later phases is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+- **Sprint 1 (complete):** zero-login student planner for Computer Engineering and Electrical Engineering, with the semester graph, credit validation, local persistence and PDF export. Docker stack, database schema and CI quality gates.
+- **Sprint 2 (in progress, target 2026-12-31):** faculty admin portal (sign-in, course and prerequisite editing) and the MIS extraction engine (PDF/DOCX upload, Gemini extraction, human review, one-click commit). The backend and extraction pipeline are on `dev`; the prerequisite editor, upload page and review screen are still to land.
+- **Later sprints:** alumni feedback and industry heatmap, graph-constrained career advisor, cohort analytics, advising agent. See `docs/ARCHITECTURE.md`.
 
 ---
 
-## 8. License
+## 7. License
 
 This project is developed as an academic engineering software group project under the Faculty of Engineering. All rights reserved.

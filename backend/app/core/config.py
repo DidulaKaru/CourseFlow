@@ -2,8 +2,9 @@
 
 import json
 from pathlib import Path
+from typing import Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,6 +24,16 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     SECRET_KEY: str = "dev-secret-key-change-in-production"
 
+    # Faculty admin authentication (CF-201). Students never authenticate (ADR-001).
+    ALGORITHM: Literal["HS256", "HS384", "HS512"] = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=60, gt=0)
+    # Accounts are configured via environment; there are no default credentials.
+    # Generate a hash with: python backend/scripts/hash_password.py
+    ADMIN_USERNAME: str = "admin"
+    ADMIN_PASSWORD_HASH: str = ""
+    REVIEWER_USERNAME: str = "reviewer"
+    REVIEWER_PASSWORD_HASH: str = ""
+
     # Database Configuration (Neon Serverless PostgreSQL or local container)
     DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/courseflow"
 
@@ -34,8 +45,15 @@ class Settings(BaseSettings):
             return v.replace("postgres://", "postgresql://", 1)
         return v or "postgresql://postgres:postgres@localhost:5432/courseflow"
 
+    # Gemini API for MIS extraction (CF-232). Extraction is disabled until both are set; there is no default model
+    # because Google retires model names, so the operator picks a current one.
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = ""
+    # Longest wait for one Gemini answer (each of up to three attempts); thinking models can take a minute.
+    GEMINI_TIMEOUT_SECONDS: float = Field(default=120.0, gt=0)
+
     # CORS Configuration
-    CORS_ORIGINS: list[str] = [
+    CORS_ORIGINS: list[str] | str = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "http://localhost:3000",

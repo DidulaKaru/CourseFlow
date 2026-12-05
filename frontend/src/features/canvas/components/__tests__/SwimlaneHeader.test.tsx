@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it, beforeEach } from 'vitest';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -15,7 +16,7 @@ describe('SwimlaneHeader Component (CF-113)', () => {
         document.body.innerHTML = '';
     });
 
-    it('renders valid status pill and green meter when credits are between 18 and 24', () => {
+    it('renders a good load status with icon when credits are between 18 and 24', () => {
         const container = document.createElement('div');
         document.body.appendChild(container);
         const root = createRoot(container);
@@ -25,8 +26,9 @@ describe('SwimlaneHeader Component (CF-113)', () => {
         });
 
         expect(container.textContent).toContain('Semester 1');
-        expect(container.textContent).toContain('19 cr');
-        expect(container.textContent).toContain('Valid Load');
+        expect(container.textContent).toContain('19 credits');
+        expect(container.querySelector('[data-testid="load-badge-valid"]')?.textContent).toBe('Good load');
+        expect(container.querySelector('[data-testid="load-badge-valid"] svg')).not.toBeNull();
 
         act(() => {
             root.unmount();
@@ -34,7 +36,7 @@ describe('SwimlaneHeader Component (CF-113)', () => {
         container.remove();
     });
 
-    it('renders underload warning badge with alert icon when credits < 18', () => {
+    it('renders a light load status with icon when credits < 18', () => {
         const container = document.createElement('div');
         document.body.appendChild(container);
         const root = createRoot(container);
@@ -44,8 +46,10 @@ describe('SwimlaneHeader Component (CF-113)', () => {
         });
 
         expect(container.textContent).toContain('Semester 2');
-        expect(container.textContent).toContain('15 / 18 cr');
-        expect(container.textContent).toContain('Load < 18 cr');
+        expect(container.textContent).toContain('15 credits');
+        expect(container.textContent).toContain('Aim for 18–24 credits');
+        expect(container.querySelector('[data-testid="load-badge-underload"]')?.textContent).toBe('Light load');
+        expect(container.querySelector('[data-testid="load-badge-underload"] svg')).not.toBeNull();
 
         act(() => {
             root.unmount();
@@ -53,7 +57,7 @@ describe('SwimlaneHeader Component (CF-113)', () => {
         container.remove();
     });
 
-    it('renders overload warning badge when credits > 24', () => {
+    it('renders a heavy load status with icon when credits > 24', () => {
         const container = document.createElement('div');
         document.body.appendChild(container);
         const root = createRoot(container);
@@ -63,8 +67,9 @@ describe('SwimlaneHeader Component (CF-113)', () => {
         });
 
         expect(container.textContent).toContain('Semester 3');
-        expect(container.textContent).toContain('26 / 24 cr');
-        expect(container.textContent).toContain('Load > 24 cr');
+        expect(container.textContent).toContain('26 credits');
+        expect(container.querySelector('[data-testid="load-badge-overload"]')?.textContent).toBe('Heavy load');
+        expect(container.querySelector('[data-testid="load-badge-overload"] svg')).not.toBeNull();
 
         act(() => {
             root.unmount();
@@ -146,23 +151,25 @@ describe('SwimlaneHeaders Integration & Real-Time Elective Updates (CF-113)', ()
         // Initially, E1_A is not selected -> S1 credits = 15 (< 18 min)
         const s1Header = container.querySelector('[data-testid="swimlane-header-1"]') as HTMLElement;
         expect(s1Header).toBeDefined();
-        expect(s1Header.textContent).toContain('15 / 18 cr');
-        expect(s1Header.textContent).toContain('Load < 18 cr');
+        expect(s1Header.textContent).toContain('15 credits');
+        expect(s1Header.querySelector('[data-testid="load-badge-underload"]')?.textContent).toBe('Light load');
 
         // Toggle elective E1_A in store - component must update reactively without manual re-render
         act(() => {
             usePlannerStore.getState().toggleElective('E1_A');
         });
 
-        // Now S1 credits = 15 + 3 = 18 cr -> Valid Load!
-        expect(s1Header.textContent).toContain('18 cr');
-        expect(s1Header.textContent).toContain('Valid Load');
+        // Now S1 credits = 15 + 3 = 18 -> good load
+        expect(s1Header.textContent).toContain('18 credits');
+        expect(s1Header.querySelector('[data-testid="load-badge-valid"]')?.textContent).toBe('Good load');
 
         // S7 and S8 accurately account for multi-semester capstone split credits (3 credits each)
         const s7Header = container.querySelector('[data-testid="swimlane-header-7"]') as HTMLElement;
         const s8Header = container.querySelector('[data-testid="swimlane-header-8"]') as HTMLElement;
-        expect(s7Header.textContent).toContain('3 / 18 cr');
-        expect(s8Header.textContent).toContain('3 / 18 cr');
+        expect(s7Header.textContent).toContain('3 credits');
+        expect(s8Header.textContent).toContain('3 credits');
+        expect(s7Header.querySelector('[data-testid="load-badge-underload"]')).not.toBeNull();
+        expect(s8Header.querySelector('[data-testid="load-badge-underload"]')).not.toBeNull();
 
         act(() => {
             root.unmount();
