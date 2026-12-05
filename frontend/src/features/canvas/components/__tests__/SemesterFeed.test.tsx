@@ -12,7 +12,7 @@ describe('SemesterFeed Component (Mobile List View)', () => {
         usePlannerStore.getState().setActiveProgram('computer-eng');
     });
 
-    it('renders all 8 semesters with Roman numeral headers', () => {
+    it('renders all 8 semesters with credit totals and a load status', () => {
         const container = document.createElement('div');
         document.body.appendChild(container);
         const root = createRoot(container);
@@ -23,8 +23,9 @@ describe('SemesterFeed Component (Mobile List View)', () => {
 
         expect(container.textContent).toContain('Semester 1');
         expect(container.textContent).toContain('Semester 8');
-        expect(container.textContent).toContain('I');
-        expect(container.textContent).toContain('VIII');
+        const firstHeader = container.querySelector('[data-testid="semester-header-1"]');
+        expect(firstHeader?.textContent).toMatch(/\d+ credits · \d+ courses/);
+        expect(firstHeader?.textContent).toMatch(/Light load|Good load|Heavy load/);
 
         act(() => {
             root.unmount();
@@ -43,7 +44,7 @@ describe('SemesterFeed Component (Mobile List View)', () => {
 
         // Semester 7 or 8 has electives
         const addButtons = Array.from(container.querySelectorAll('button')).filter((b) =>
-            b.textContent?.includes('Add to Plan')
+            b.textContent?.includes('Add to plan')
         );
         expect(addButtons.length).toBeGreaterThan(0);
 
@@ -52,8 +53,10 @@ describe('SemesterFeed Component (Mobile List View)', () => {
             addButtons[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
         });
 
-        // Store should have 1 selected elective
+        // Store should have 1 selected elective, and the toggle now reads Planned
         expect(usePlannerStore.getState().selectedElectiveIds.length).toBe(1);
+        expect(addButtons[0].textContent).toContain('Planned');
+        expect(addButtons[0].getAttribute('aria-pressed')).toBe('true');
 
         act(() => {
             root.unmount();
@@ -98,7 +101,7 @@ describe('SemesterFeed Component (Mobile List View)', () => {
         const firstCard = cards[0] as HTMLDivElement;
         expect(firstCard.tabIndex).toBe(0);
         expect(firstCard.getAttribute('aria-label')).toBeTruthy();
-        expect(firstCard.className).toContain('focus-visible:ring-1');
+        expect(firstCard.className).toContain('focus-visible:outline-accent');
 
         expect(usePlannerStore.getState().isDrawerOpen).toBe(false);
 

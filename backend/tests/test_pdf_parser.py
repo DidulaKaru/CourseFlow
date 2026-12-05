@@ -10,10 +10,12 @@ from app.services.ocr_service import OcrUnavailableError
 from app.services.pdf_parser import (
     ExtractionError,
     ParsedContactHours,
+    ScannedPdfError,
     clean_pages,
     parse_document,
     parse_docx,
     parse_pdf,
+    parse_transcript,
 )
 
 from tests.document_factory import PdfPage, make_docx, make_pdf, make_scanned_pdf
@@ -215,6 +217,74 @@ def test_too_many_scanned_pages_are_rejected(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(ocr_service, "image_to_text", lambda _: "text " * 20)
     with pytest.raises(ExtractionError, match="more than 2 scanned pages"):
         parse_pdf(make_scanned_pdf(page_count=3))
+
+
+def _no_ocr(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Make OCR unavailable; returns a one-item counter of attempts."""
+    attempts = [0]
+
+    def unavailable(_image) -> str:
+        attempts[0] += 1
+        raise OcrUnavailableError("Scanned documents cannot be read on this server.")
+
+    monkeypatch.setattr(ocr_service, "image_to_text", unavailable)
+    return attempts
+
+
+def test_a_fully_scanned_document_without_ocr_reports_its_page_count(monkeypatch: pytest.MonkeyPatch):
+    _no_ocr(monkeypatch)
+    with pytest.raises(ScannedPdfError, match="cannot be read on this server") as caught:
+        parse_pdf(make_scanned_pdf(page_count=3))
+    assert caught.value.page_count == 3
+
+
+def test_ocr_is_not_attempted_again_once_it_is_known_to_be_missing(monkeypatch: pytest.MonkeyPatch):
+    attempts = _no_ocr(monkeypatch)
+    with pytest.raises(ScannedPdfError):
+        parse_pdf(make_scanned_pdf(page_count=3))
+    assert attempts == [1]
+
+
+def test_a_long_scan_without_ocr_is_rejected_by_its_length(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(pdf_parser, "MAX_OCR_PAGES", 2)
+    _no_ocr(monkeypatch)
+    with pytest.raises(ExtractionError, match="more than 2 scanned pages") as caught:
+        parse_pdf(make_scanned_pdf(page_count=3))
+    assert not isinstance(caught.value, ScannedPdfError), "too long to hand to the language model either"
+
+
+def test_a_transcript_is_parsed_like_document_text():
+    parsed = parse_transcript("\n".join(CE_LINES), page_count=2)
+
+    assert parsed.sections["code"] == "CE3301"
+    assert parsed.sections["title"] == "Digital Signal Processing"
+    assert parsed.sections["prerequisites"].startswith("Students must have passed CE2201")
+    assert (parsed.page_count, parsed.ocr_pages) == (2, (1, 2))
+
+
+TRANSCRIPT_WITH_TABLES = [
+    "Course Code | CE3301",
+    "Credits | 3",
+    "",
+    "| Lectures | Tutorials | Labs/Practical | Total Hours |",
+    "| --- | --- | --- | --- |",
+    "| 28 | 7 | 14 | 49 |",
+    "All rights reserved",
+]
+
+
+def test_transcribed_table_rows_are_read_back_as_tables():
+    parsed = parse_transcript("\n".join(TRANSCRIPT_WITH_TABLES), page_count=1)
+
+    assert parsed.sections["code"] == "CE3301"
+    assert parsed.sections["credits"] == "3"
+    assert parsed.contact_hours == ParsedContactHours(lecture=28, lab=14, tutorial=7, total=49, from_table=True)
+    assert "All rights reserved" not in parsed.text
+
+
+def test_an_empty_transcript_fails_readably():
+    with pytest.raises(ExtractionError, match="No readable text"):
+        parse_transcript("  \n ", page_count=1)
 
 
 def test_missing_tesseract_is_reported_as_unavailable(monkeypatch: pytest.MonkeyPatch):

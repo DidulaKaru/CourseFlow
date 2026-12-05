@@ -20,10 +20,12 @@ __all__ = [
     "ExtractionError",
     "ParsedContactHours",
     "ParsedSyllabus",
+    "ScannedPdfError",
     "first_module_text",
     "parse_document",
     "parse_docx",
     "parse_pdf",
+    "parse_transcript",
 ]
 
 logger = logging.getLogger(__name__)
@@ -32,8 +34,23 @@ MIN_CHARS_PER_PAGE = 50
 # OCR takes seconds per page; a long scan would hold the worker for minutes.
 MAX_OCR_PAGES = 20
 _EDGE_LINES = 2
+_TABLE_RULE = re.compile(r":?-{3,}:?|")
 
 Table = list[list[str]]
+
+
+class ScannedPdfError(OcrUnavailableError):
+    """Every page of the PDF is scanned and this server has no OCR; the extractor can ask the model to read it."""
+
+    def __init__(self, message: str, *, page_count: int) -> None:
+        super().__init__(message)
+        self.page_count = page_count
+
+
+def _too_many_scanned_pages() -> ExtractionError:
+    return ExtractionError(
+        f"The document has more than {MAX_OCR_PAGES} scanned pages. Upload only the module information sheet."
+    )
 
 
 @dataclass(frozen=True)
@@ -353,12 +370,10 @@ def parse_pdf(document: bytes) -> ParsedSyllabus:
         with pdfplumber.open(io.BytesIO(document)) as pdf:
             for page in pdf.pages:
                 text = page.extract_text() or ""
-                if _density(text) < MIN_CHARS_PER_PAGE and page.objects:
+                # Once OCR is known to be missing, rendering further pages for it is wasted time.
+                if _density(text) < MIN_CHARS_PER_PAGE and page.objects and ocr_error is None:
                     if len(ocr_pages) == MAX_OCR_PAGES:
-                        raise ExtractionError(
-                            f"The document has more than {MAX_OCR_PAGES} scanned pages. "
-                            "Upload only the module information sheet."
-                        )
+                        raise _too_many_scanned_pages()
                     try:
                         recognized = ocr_service.ocr_page(page)
                     except OcrUnavailableError as error:
@@ -379,8 +394,25 @@ def parse_pdf(document: bytes) -> ParsedSyllabus:
         raise ExtractionError("The PDF could not be read. It may be damaged or password protected.") from error
 
     if ocr_error is not None and all(_density("".join(page)) < MIN_CHARS_PER_PAGE for page in pages):
-        raise ocr_error
+        if len(pages) > MAX_OCR_PAGES:
+            raise _too_many_scanned_pages()
+        raise ScannedPdfError(str(ocr_error), page_count=len(pages)) from ocr_error
     return _build(clean_pages(pages), tables, page_count=len(pages), ocr_pages=tuple(ocr_pages))
+
+
+def parse_transcript(text: str, *, page_count: int) -> ParsedSyllabus:
+    """Parse a model's transcript of a scanned PDF; rows it wrote as ``a | b`` are read back as tables."""
+    lines = [line.strip() for line in text.splitlines() if line.strip() and not _DISCLAIMER.search(line)]
+    tables: list[Table] = []
+    rows: Table = []
+    for line in [*lines, ""]:
+        cells = [" ".join(cell.split()) for cell in line.strip("|").split("|")] if "|" in line else []
+        if cells and not all(_TABLE_RULE.fullmatch(cell) for cell in cells):
+            rows.append(cells)
+        elif not cells and rows:
+            tables.append(rows)
+            rows = []
+    return _build(lines, tables, page_count=page_count, ocr_pages=tuple(range(1, page_count + 1)))
 
 
 def parse_docx(document: bytes) -> ParsedSyllabus:

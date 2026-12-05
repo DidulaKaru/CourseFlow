@@ -331,7 +331,14 @@ class AdminCourse(Course):
 
 
 class CourseResponse(CamelModel):
-    """Standard success envelope for admin course mutations."""
+    """Standard success envelope for admin course reads and mutations."""
 
     success: Literal[True] = True
     data: AdminCourse
+
+
+class CourseListResponse(CamelModel):
+    """Standard success envelope for an admin course list."""
+
+    success: Literal[True] = True
+    data: list[AdminCourse]

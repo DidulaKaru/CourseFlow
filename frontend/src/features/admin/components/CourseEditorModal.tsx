@@ -1,37 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { CircleAlert, Loader2, Lock, Plus, Trash2, X } from 'lucide-react';
 import { usePlannerStore } from '@/core/store';
 import { saveCourse } from '@/features/admin/api/courses';
+import { useModalDialog } from '@/features/admin/hooks/useModalDialog';
 import { hasPermission, useAuthStore } from '@/features/admin/store/authStore';
 import { useCatalogEditsStore, useProgramCourses } from '@/features/admin/store/catalogEditsStore';
 import {
     COURSE_TYPES,
+    COURSE_TYPE_LABELS,
     MAX_CREDITS,
     MIN_CREDITS,
     SEMESTER_COUNT,
-    SEMESTER_TERMS,
     buildCourseUpdate,
     courseFromAdminCourse,
     courseToFormValues,
     resizeDistribution,
     validateCourseForm,
 } from '@/features/admin/utils/courseForm';
-import type { CourseFormErrors, CourseFormField, CourseFormValues } from '@/features/admin/utils/courseForm';
-import type { Course, CourseType, SemesterTerm } from '@/types/curriculum';
-
-const TYPE_LABELS: Record<CourseType, string> = {
-    CORE: 'Core',
-    ELECTIVE: 'Elective',
-    LAB: 'Lab',
-    CAPSTONE: 'Capstone',
-};
-
-const TERM_LABELS: Record<SemesterTerm, string> = {
-    FALL: 'Fall',
-    SPRING: 'Spring',
-    BOTH: 'Both',
-};
+import type { AdminCourse, CourseFormErrors, CourseFormField, CourseFormValues } from '@/features/admin/utils/courseForm';
+import type { Course, CourseType } from '@/types/curriculum';
 
 const SEMESTERS = Array.from({ length: SEMESTER_COUNT }, (_, index) => index + 1);
 
@@ -119,9 +107,12 @@ interface CourseEditorDialogProps {
     catalog: Course[];
     programId: string;
     onClose: () => void;
+    /** Receives the course exactly as the server stored it. */
+    onSaved?: (saved: AdminCourse) => void;
 }
 
-function CourseEditorDialog({ course, catalog, programId, onClose }: CourseEditorDialogProps) {
+/** The editor itself, for screens that hold their own course list (the staff portal). */
+export function CourseEditorDialog({ course, catalog, programId, onClose, onSaved }: CourseEditorDialogProps) {
     const applyCourseEdit = useCatalogEditsStore((state) => state.applyCourseEdit);
 
     const [values, setValues] = useState<CourseFormValues>(() => courseToFormValues(course));
@@ -129,8 +120,7 @@ function CourseEditorDialog({ course, catalog, programId, onClose }: CourseEdito
     const [formError, setFormError] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
 
-    const dialogRef = useRef<HTMLDivElement>(null);
-    const titleRef = useRef<HTMLInputElement>(null);
+    const { dialogRef, initialFocusRef: titleRef, onKeyDown } = useModalDialog<HTMLInputElement>(onClose);
 
     const catalogIds = useMemo(() => new Set(catalog.map((entry) => entry.id)), [catalog]);
     const corequisiteOptions = useMemo(
@@ -142,14 +132,6 @@ function CourseEditorDialog({ course, catalog, programId, onClose }: CourseEdito
         [catalog]
     );
 
-    useEffect(() => {
-        const opener = document.activeElement;
-        titleRef.current?.focus();
-        return () => {
-            if (opener instanceof HTMLElement) opener.focus();
-        };
-    }, []);
-
     // On a phone the first error is often scrolled out of view; focusing it brings it back.
     useEffect(() => {
         if (Object.keys(errors).length === 0) return;
@@ -157,7 +139,7 @@ function CourseEditorDialog({ course, catalog, programId, onClose }: CourseEdito
         firstInvalid?.focus({ preventScroll: true });
         // Centre it so the message underneath is visible too (not implemented in jsdom).
         firstInvalid?.scrollIntoView?.({ block: 'center' });
-    }, [errors]);
+    }, [errors, dialogRef]);
 
     const update = <K extends CourseFormField>(field: K, value: CourseFormValues[K]) =>
         setValues((current) => ({ ...current, [field]: value }));
@@ -175,37 +157,6 @@ function CourseEditorDialog({ course, catalog, programId, onClose }: CourseEdito
             [field]: current[field].map((item, itemIndex) => (itemIndex === index ? value : item)),
         }));
 
-    const toggleTerm = (term: SemesterTerm) =>
-        update(
-            'offeredSemesters',
-            values.offeredSemesters.includes(term)
-                ? values.offeredSemesters.filter((existing) => existing !== term)
-                : SEMESTER_TERMS.filter((candidate) => candidate === term || values.offeredSemesters.includes(candidate))
-        );
-
-    const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-        if (event.key === 'Escape') {
-            // The drawer underneath closes on a window-level Escape; this one belongs to the editor.
-            event.stopPropagation();
-            onClose();
-            return;
-        }
-        if (event.key !== 'Tab') return;
-        const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
-            'input:not([disabled]), select, textarea, button:not(:disabled)'
-        );
-        if (!focusable || focusable.length === 0) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first.focus();
-        }
-    };
-
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (isSaving) return;
@@ -222,6 +173,7 @@ function CourseEditorDialog({ course, catalog, programId, onClose }: CourseEdito
         const result = await saveCourse(course.id, buildCourseUpdate(values));
         if (result.ok) {
             applyCourseEdit(programId, courseFromAdminCourse(course, result.course));
+            onSaved?.(result.course);
             onClose();
             return;
         }
@@ -246,12 +198,12 @@ function CourseEditorDialog({ course, catalog, programId, onClose }: CourseEdito
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="course-editor-title"
-                onKeyDown={handleKeyDown}
+                onKeyDown={onKeyDown}
                 className="flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-2xl bg-surface text-ink shadow-lg sm:rounded-2xl"
             >
                 <div className="flex items-start justify-between gap-3 border-b border-line p-4 sm:px-6">
                     <div className="min-w-0">
-                        <h2 id="course-editor-title" className="text-xl font-bold">
+                        <h2 id="course-editor-title" className="font-display text-xl font-bold">
                             Edit course
                         </h2>
                         <p className="truncate text-sm text-ink-muted">
@@ -331,7 +283,7 @@ function CourseEditorDialog({ course, catalog, programId, onClose }: CourseEdito
                                 >
                                     {COURSE_TYPES.map((type) => (
                                         <option key={type} value={type}>
-                                            {TYPE_LABELS[type]}
+                                            {COURSE_TYPE_LABELS[type]}
                                         </option>
                                     ))}
                                 </select>
@@ -399,34 +351,6 @@ function CourseEditorDialog({ course, catalog, programId, onClose }: CourseEdito
                                 <FieldError field="distributionCredits" errors={errors} />
                             </fieldset>
                         )}
-
-                        <fieldset className="space-y-2">
-                            <legend className="text-base font-semibold text-ink">Offered in</legend>
-                            <div className="flex flex-wrap gap-2">
-                                {SEMESTER_TERMS.map((term) => {
-                                    const checked = values.offeredSemesters.includes(term);
-                                    return (
-                                        <label
-                                            key={term}
-                                            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-medium has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${
-                                                checked
-                                                    ? 'border-accent bg-accent-soft text-accent-strong'
-                                                    : 'border-ink-subtle bg-surface text-ink'
-                                            }`}
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                checked={checked}
-                                                onChange={() => toggleTerm(term)}
-                                                className="h-4 w-4 accent-accent"
-                                            />
-                                            {TERM_LABELS[term]}
-                                        </label>
-                                    );
-                                })}
-                            </div>
-                            <FieldError field="offeredSemesters" errors={errors} />
-                        </fieldset>
 
                         <fieldset className="space-y-2">
                             <legend className="text-base font-semibold text-ink">Contact hours</legend>

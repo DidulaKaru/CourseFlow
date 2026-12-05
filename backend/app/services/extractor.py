@@ -6,6 +6,7 @@ cross-checks its answer. Each field gets a confidence from 0.0 to 1.0 that drive
 """
 
 import asyncio
+import logging
 import re
 from collections.abc import Callable, Collection, Iterable
 
@@ -24,20 +25,30 @@ from app.services.course_codes import (
 )
 from app.services.course_service import DEFAULT_SEMESTER_COUNT, check_distribution
 from app.services.extraction_contract import ExtractionResult
-from app.services.extraction_prompts import build_extraction_messages
+from app.services.extraction_prompts import (
+    build_extraction_messages,
+    build_transcription_messages,
+)
 from app.services.llm_client import LLMClient
 from app.services.pdf_parser import (
     ParsedContactHours,
     ParsedSyllabus,
+    ScannedPdfError,
     first_module_text,
     parse_document,
+    parse_transcript,
 )
 from app.services.structured_output import generate_structured
+
+logger = logging.getLogger(__name__)
 
 # Teaching weeks in a semester: the catalog stores 14 hours for one weekly lecture hour.
 WEEKS_PER_SEMESTER = 14
 # Limits of the admin course contract (CourseUpdate), which the reviewed course must satisfy.
 _MAX_TITLE, _MAX_DESCRIPTION, _MAX_OBJECTIVE, _MAX_OBJECTIVES = 200, 10_000, 1_000, 50
+# A scan the model transcribed has no independent reading to check the model against, so no field may look
+# confirmed: every score stays below the medium badge and the reviewer checks each one.
+TRANSCRIBED_CONFIDENCE_CAP = 0.6
 
 _SEMESTER_SPAN = re.compile(
     r"\b(?:(?:semesters|terms)\s*(?P<a>[1-8])\s*(?:and|&|to|through|[-–])"
@@ -313,7 +324,14 @@ class SyllabusPipeline:
 
     async def _extract(self, document: bytes, content_type: str) -> ExtractionResult:
         await self._llm.check_health()  # Fails fast: OCR of a long scan is wasted without a model.
-        syllabus = parse_document(document, content_type)
+        try:
+            syllabus, transcribed = parse_document(document, content_type), False
+        except ScannedPdfError as error:
+            logger.info("No OCR on this server; the language model transcribes %d scanned pages", error.page_count)
+            transcript = await self._llm.transcribe(
+                document, mime_type=content_type, messages=build_transcription_messages()
+            )
+            syllabus, transcribed = parse_transcript(transcript.text, page_count=error.page_count), True
         text = first_module_text(syllabus.text)
         answer = await generate_structured(self._llm, build_extraction_messages(text), SyllabusExtraction)
         course, scores = build_course(answer, syllabus, text)
@@ -321,7 +339,10 @@ class SyllabusPipeline:
             self._llm, course.prerequisite_text, course_id=course.code, known_course_ids=self._known_course_ids()
         )
         course = course.model_copy(update={"prerequisite_rule": prerequisite.rule})
+        scores = {**scores, "prerequisiteRule": prerequisite.confidence}
+        if transcribed:
+            scores = {field: min(score, TRANSCRIBED_CONFIDENCE_CAP) for field, score in scores.items()}
         return ExtractionResult(
             extracted_data=course.model_dump(by_alias=True, mode="json"),
-            confidence_scores={**scores, "prerequisiteRule": prerequisite.confidence},
+            confidence_scores=scores,
         )

@@ -1,15 +1,18 @@
 """Administrative course content endpoints (CF-202).
 
-Every route here mutates the curriculum, so the whole router requires an ADMIN session.
+Every route here reads or mutates the stored curriculum, so the whole router requires an ADMIN session.
 Guarding at router level means routes added later (CF-203 prerequisites and credit
 distributions among them) are protected by default. Student-facing reads live in ``programs.py`` and stay public.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.deps import DbSession, get_current_admin_user
 from app.schemas.curriculum import (
     CourseCreate,
+    CourseListResponse,
     CoursePatch,
     CourseResponse,
     CourseUpdate,
@@ -33,6 +36,7 @@ _ERROR_RESPONSES: dict[int | str, dict[str, str]] = {
     409: {"description": "Duplicate or immutable course code"},
     422: {"description": "Validation failed"},
 }
+_READ_RESPONSES: dict[int | str, dict[str, str]] = {code:_ERROR_RESPONSES[code] for code in (401, 403, 404)}
 
 
 def course_http_error(error: course_service.CourseServiceError) -> HTTPException:
@@ -51,6 +55,41 @@ def course_http_error(error: course_service.CourseServiceError) -> HTTPException
         ]
         return HTTPException(status_code=422, detail=detail)
     raise error
+
+
+@router.get(
+    "",
+    response_model=CourseListResponse,
+    responses=_READ_RESPONSES,
+    summary="List Courses",
+    description=(
+        "Courses as stored in the database (including admin edits), ordered by recommendedSemester then id. "
+        "With `programId`, only that program's courses; 404 if the program does not exist."
+    ),
+)
+def list_courses(
+    db: DbSession, program_id: Annotated[str | None, Query(alias="programId")] = None
+) -> CourseListResponse:
+    """List courses for the admin editor."""
+    try:
+        return CourseListResponse(data=course_service.list_courses(db, program_id))
+    except course_service.CourseServiceError as error:
+        raise course_http_error(error) from None
+
+
+@router.get(
+    "/{course_id}",
+    response_model=CourseResponse,
+    responses=_READ_RESPONSES,
+    summary="Get Course",
+    description="One course as stored in the database, with its last modification time.",
+)
+def get_course(course_id: str, db: DbSession) -> CourseResponse:
+    """Read one course for the admin editor."""
+    try:
+        return CourseResponse(data=course_service.get_course(db, course_id))
+    except course_service.CourseServiceError as error:
+        raise course_http_error(error) from None
 
 
 @router.post(

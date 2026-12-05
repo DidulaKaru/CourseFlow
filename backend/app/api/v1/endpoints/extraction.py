@@ -4,30 +4,38 @@ Upload, review and commit are faculty work, so the whole router admits ADMIN and
 sessions (``StaffUser``). Student routes stay public and never reach this router.
 """
 
+import re
 from typing import Annotated
+from urllib.parse import quote
 
 from fastapi import (
     APIRouter,
     BackgroundTasks,
     Depends,
     HTTPException,
+    Query,
     Response,
     UploadFile,
     status,
 )
 from sqlalchemy.orm import sessionmaker
 
-from app.api.deps import DbSession, get_current_staff_user
+from app.api.deps import DbSession, StaffUser, get_current_staff_user
 from app.api.v1.endpoints.courses import course_http_error
 from app.core.database import get_session_factory
 from app.schemas.extraction_jobs import (
     ExtractionCommitRequest,
     ExtractionCommitResponse,
+    ExtractionJobListResponse,
     ExtractionJobResponse,
+    ExtractionJobStatus,
 )
 from app.services import course_service, extraction_service
 from app.services.extraction_service import (
+    DOCX_CONTENT_TYPE,
     MAX_UPLOAD_BYTES,
+    PDF_CONTENT_TYPE,
+    DocumentNotStoredError,
     DocumentTooLargeError,
     ExtractionJobError,
     ExtractionPipeline,
@@ -50,11 +58,23 @@ def _job_http_error(error: ExtractionJobError) -> HTTPException:
         return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error))
     if isinstance(error, DocumentTooLargeError):
         return HTTPException(status_code=413, detail=str(error))
-    if isinstance(error, JobNotFoundError):
+    if isinstance(error, JobNotFoundError | DocumentNotStoredError):
         return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error))
     if isinstance(error, JobStateError):
         return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error))
     return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(error))
+
+
+_UNSAFE_FILENAME_CHARACTERS = re.compile(r'[\x00-\x1f\x7f"\\]')
+
+
+def _content_disposition(filename: str) -> str:
+    """An ``inline`` disposition that cannot break the header, with RFC 5987 ``filename*`` for non-ASCII names."""
+    name = _UNSAFE_FILENAME_CHARACTERS.sub("_", filename).strip() or "document"
+    ascii_name = "".join(character if character.isascii() else "_" for character in name)
+    if ascii_name == name:
+        return f'inline; filename="{name}"'
+    return f"inline; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name, safe='')}"
 
 
 def _commit_http_error(error: course_service.CourseServiceError) -> HTTPException:
@@ -86,6 +106,7 @@ def _commit_http_error(error: course_service.CourseServiceError) -> HTTPExceptio
     ),
 )
 def upload_document(
+    user: StaffUser,
     file: UploadFile,
     response: Response,
     background_tasks: BackgroundTasks,
@@ -96,7 +117,9 @@ def upload_document(
     """Register a syllabus upload and schedule its extraction."""
     document = file.file.read(MAX_UPLOAD_BYTES + 1)  # One byte over is enough to know it is too large.
     try:
-        job, needs_processing = extraction_service.submit_document(db, document, file.filename, file.content_type)
+        job, needs_processing = extraction_service.submit_document(
+            db, document, file.filename, file.content_type, uploaded_by=user.username
+        )
     except ExtractionJobError as error:
         raise _job_http_error(error) from None
     if needs_processing:
@@ -104,6 +127,22 @@ def upload_document(
     else:
         response.status_code = status.HTTP_200_OK
     return ExtractionJobResponse(data=job)
+
+
+@router.get(
+    "/jobs",
+    response_model=ExtractionJobListResponse,
+    responses=_AUTH_RESPONSES,
+    summary="List Extraction Jobs",
+    description="Most recent jobs first (by createdAt), optionally only those in one status. Never includes file bytes.",
+)
+def list_extraction_jobs(
+    db: DbSession,
+    job_status: Annotated[ExtractionJobStatus | None, Query(alias="status")] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> ExtractionJobListResponse:
+    """List extraction jobs so the review queue survives a page refresh."""
+    return ExtractionJobListResponse(data=extraction_service.list_jobs(db, status=job_status, limit=limit))
 
 
 @router.get(
@@ -119,6 +158,40 @@ def get_extraction_job(job_id: str, db: DbSession) -> ExtractionJobResponse:
         return ExtractionJobResponse(data=extraction_service.get_job(db, job_id))
     except ExtractionJobError as error:
         raise _job_http_error(error) from None
+
+
+@router.get(
+    "/jobs/{job_id}/document",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {
+                PDF_CONTENT_TYPE: {"schema": {"type": "string", "format": "binary"}},
+                DOCX_CONTENT_TYPE: {"schema": {"type": "string", "format": "binary"}},
+            },
+            "description": "The original uploaded file",
+        },
+        404: {"description": "Extraction job not found, or its document was not kept"},
+        **_AUTH_RESPONSES,
+    },
+    summary="Download Uploaded Document",
+    description="The original file, served inline so reviewers can compare it with the extracted fields.",
+)
+def get_extraction_job_document(job_id: str, db: DbSession) -> Response:
+    """Return the stored syllabus file of a job."""
+    try:
+        document, job = extraction_service.get_job_document(db, job_id)
+    except ExtractionJobError as error:
+        raise _job_http_error(error) from None
+    return Response(
+        content=document,
+        media_type=job.content_type,
+        headers={
+            "Content-Disposition": _content_disposition(job.filename),
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 @router.post(
@@ -137,10 +210,14 @@ def get_extraction_job(job_id: str, db: DbSession) -> ExtractionJobResponse:
         "in `programId`; an existing code replaces that course, which must already belong to `programId`."
     ),
 )
-def commit_extraction_job(job_id: str, review: ExtractionCommitRequest, db: DbSession) -> ExtractionCommitResponse:
+def commit_extraction_job(
+    job_id: str, review: ExtractionCommitRequest, db: DbSession, user: StaffUser
+) -> ExtractionCommitResponse:
     """Commit a reviewed extraction to the catalog."""
     try:
-        return ExtractionCommitResponse(data=extraction_service.commit_job(db, job_id, review))
+        return ExtractionCommitResponse(
+            data=extraction_service.commit_job(db, job_id, review, committed_by=user.username)
+        )
     except ExtractionJobError as error:
         raise _job_http_error(error) from None
     except course_service.CourseServiceError as error:

@@ -49,6 +49,8 @@ class Settings(BaseSettings):
     # because Google retires model names, so the operator picks a current one.
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = ""
+    # Longest wait for one Gemini answer (each of up to three attempts); thinking models can take a minute.
+    GEMINI_TIMEOUT_SECONDS: float = Field(default=120.0, gt=0)
 
     # CORS Configuration
     CORS_ORIGINS: list[str] | str = [

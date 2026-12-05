@@ -76,7 +76,7 @@ def test_new_course_is_inserted_before_the_job_that_references_it(enforcing_sess
     seed_database(db)
     job_id = extracted_job(db)
 
-    result = extraction_service.commit_job(db, job_id, review("EE5999"))
+    result = extraction_service.commit_job(db, job_id, review("EE5999"), committed_by="reviewer")
 
     assert result.job.status.value == "COMMITTED"
     assert result.job.committed_course_id == "EE5999"
@@ -95,7 +95,8 @@ def test_replacing_an_existing_course_still_commits_with_foreign_keys_enforced(e
     job_id = extracted_job(db)
 
     result = extraction_service.commit_job(
-        db, job_id, review(existing.id, title="Renamed By Reviewer", recommendedSemester=existing.recommended_semester)
+        db, job_id, review(existing.id, title="Renamed By Reviewer", recommendedSemester=existing.recommended_semester),
+        committed_by="reviewer",
     )
 
     assert result.course.title == "Renamed By Reviewer"

@@ -26,7 +26,7 @@ backend/
 │   │       ├── api.py             # Router aggregator mounting /auth, /programs and /plans
 │   │       └── endpoints/
 │   │           ├── auth.py        # POST /auth/login, POST /auth/refresh, GET /auth/me
-│   │           ├── courses.py     # POST /courses, PUT/PATCH /courses/{id} (ADMIN only, CF-202)
+│   │           ├── courses.py     # GET/POST /courses, GET/PUT/PATCH /courses/{id} (ADMIN only, CF-202, CF-208)
 │   │           ├── programs.py    # GET /api/programs, GET /api/programs/{id}
 │   │           └── plans.py       # POST /api/plans/validate
 │   ├── services/
@@ -39,7 +39,8 @@ backend/
 │   │   ├── ast_synthesizer.py     # Prerequisite wording -> AST (CF-234; course_codes.py)
 │   │   └── ingestion_service.py   # Atomic commit of a reviewed course (CF-235)
 │   └── models/                    # SQLAlchemy database ORM models
-├── alembic/versions/              # 0001_initial_curriculum_tables, 0002_course_updated_at (single chain)
+├── alembic/versions/              # 0001_initial_curriculum_tables -> 0002_course_updated_at -> 0003_extraction_jobs_table
+│                                  #   -> 0004_extraction_job_document (single chain)
 ├── tests/                         # Pytest test suite (151 tests)
 │   ├── conftest.py                # Shared fixtures: client, db_client (in-memory SQLite), admin_headers, reviewer_headers
 │   ├── test_schemas.py            # Contract fidelity & Pydantic model serialization
@@ -83,6 +84,12 @@ backend/
   - **Validation:** depth <= 20, empty `AND` / `OR`, unknown or self `courseId` and indirect cycles are rejected with 422; `core/ast_evaluator.py::find_rule_issues` is the shared, importable validator. Credit distribution reuses `check_distribution`.
   - **Persistence:** `courses.prerequisite_rule` and the `prerequisite_rules` table are written together and `updated_at` is bumped. `main.py` sets `separate_input_output_schemas=False` to keep single OpenAPI schema names.
 
+- **CF-208 (Admin reads, stored documents):**
+  - `GET /api/v1/courses?programId=<id>` -> `{ success, data: AdminCourse[] }` and `GET /api/v1/courses/{id}` -> `{ success, data: AdminCourse }`, read from PostgreSQL (so they include admin edits), ordered by `recommendedSemester` then `id`; 404 for an unknown program or course; all courses without `programId`. ADMIN only (router guard).
+  - Uploads keep their bytes in `extraction_jobs.document` (migration `0004_extraction_job_document`, also `uploaded_by` / `committed_by`). The column is deferred and never serialized: `ExtractionJob` exposes `hasDocument`, `uploadedBy` and `committedBy`. Re-uploading identical bytes attaches the file to a job stored before CF-208.
+  - `GET /api/v1/extraction/jobs?status=<ExtractionJobStatus>&limit=<1..200, default 50>` -> `{ success, data: ExtractionJob[] }` newest first (`createdAt` desc, then `id`).
+  - `GET /api/v1/extraction/jobs/{id}/document` -> the original file inline (`Content-Type` from the job, sanitized `Content-Disposition` with RFC 5987 `filename*` for non-ASCII names, `nosniff`, `Cache-Control: private, no-store`); 404 if the job is unknown or has no stored document. Both extraction reads accept `ADMIN` and `FACULTY_REVIEWER`.
+
 - **CF-231 to CF-235 (MIS Extraction Pipeline):** `parse_document` -> `generate_structured` -> `build_course` -> `synthesize_prerequisite`, run by `SyllabusPipeline` in the CF-204 background task.
   - **Seams:** override `get_extraction_pipeline` (whole pipeline) or `get_llm_client` (language model only) in `app.dependency_overrides`. `conftest.py` blanks `GEMINI_API_KEY` and `GEMINI_MODEL`, so tests never reach the Gemini API. `tests/document_factory.py` builds PDF and DOCX fixtures.
   - **Invariants:** expected failures raise `ExtractionError` with a message faculty can read; pdfplumber, pytesseract, instructor and openai are imported lazily because the Vercel function does not install them; uploaded text is untrusted (delimited in prompts, never passed through Instructor's Jinja `context`); prerequisite trees are validated by `find_rule_issues`; catalog rules stay in `course_service`.
@@ -93,6 +100,6 @@ backend/
 - Run tests: `pytest backend/tests`
 - Apply migrations: `python -m alembic upgrade head` (from `backend/`; an old `seed_db.py`-only database needs `python -m alembic stamp 0001_initial_curriculum_tables` first)
 - Generate a faculty password hash: `python backend/scripts/hash_password.py`
-- Regenerate frontend API types (backend running on :8000): `npm --workspace=frontend run generate-types`
+- Regenerate frontend API types (backend running on :8000): `npm --workspace=frontend run generate-types`. Without a server: `python backend/scripts/export_openapi.py <tmp>/openapi.json` then `npx --workspace=frontend openapi-typescript <tmp>/openapi.json -o src/types/api.ts`
 - Run linter: `ruff check backend/`
 - Export OpenAPI schema: `python scripts/export_openapi.py`

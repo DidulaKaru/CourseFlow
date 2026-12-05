@@ -46,6 +46,11 @@ class ExtractionJob(CamelModel):
     )
     error_message: str | None = Field(default=None, description="Why extraction failed (FAILED only)")
     committed_course_id: str | None = Field(default=None, description="Course written by the commit (COMMITTED only)")
+    uploaded_by: str | None = Field(default=None, description="Staff username that uploaded the document")
+    committed_by: str | None = Field(default=None, description="Staff username that committed the review")
+    has_document: bool = Field(
+        ..., description="Whether the original file can be downloaded (jobs uploaded before CF-208 have none)"
+    )
     created_at: datetime
     updated_at: datetime
 
@@ -55,6 +60,13 @@ class ExtractionJobResponse(CamelModel):
 
     success: Literal[True] = True
     data: ExtractionJob
+
+
+class ExtractionJobListResponse(CamelModel):
+    """Standard success envelope for a list of extraction jobs, newest first."""
+
+    success: Literal[True] = True
+    data: list[ExtractionJob]
 
 
 class ExtractionCommitRequest(CourseCreate):

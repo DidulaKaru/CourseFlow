@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { ReactFlowProvider } from '@xyflow/react';
 import type { CourseLayoutNode } from '@/core/layout';
 import { usePlannerStore } from '@/core/store';
+import { getProgramCourses } from '@/data/mockCourses';
 import type { Course } from '@/types/curriculum';
 import { CourseNode } from '../CourseNode';
 
@@ -83,7 +84,7 @@ describe('CourseNode Component (CF-112)', () => {
         document.body.innerHTML = '';
     });
 
-    it('renders course code, title, credits, and type badge', () => {
+    it('renders course code, title, credits, and type label', () => {
         const { container, cleanup } = setupNodeContainer({
             code: 'CO1002',
             title: 'Programming Methodology',
@@ -94,7 +95,7 @@ describe('CourseNode Component (CF-112)', () => {
         expect(container.textContent).toContain('CO1002');
         expect(container.textContent).toContain('Programming Methodology');
         expect(container.textContent).toContain('3 cr');
-        expect(container.textContent).toContain('CORE');
+        expect(container.textContent).toContain('Core');
 
         cleanup();
     });
@@ -108,7 +109,7 @@ describe('CourseNode Component (CF-112)', () => {
             type: 'CAPSTONE',
         });
 
-        expect(container.textContent).toContain('2-Sem Spanning');
+        expect(container.textContent).toContain('6 cr · 2 semesters');
 
         cleanup();
     });
@@ -132,7 +133,7 @@ describe('CourseNode Component (CF-112)', () => {
         cleanup();
     });
 
-    it('renders warning alert badge when prerequisite rules are unmet in plan', () => {
+    it('renders a locked "Needs <code>" chip when prerequisite rules are unmet in plan', () => {
         const { container, cleanup } = setupNodeContainer({
             id: 'MA1002',
             code: 'MA1002',
@@ -141,12 +142,15 @@ describe('CourseNode Component (CF-112)', () => {
             prerequisiteRule: { type: 'COURSE', courseId: 'NON_EXISTENT_PREREQ' },
         });
 
-        expect(container.textContent).toContain('Warning: Unmet');
+        const lockedChip = container.querySelector('[data-testid="course-state-locked"]');
+        expect(lockedChip?.textContent).toBe('Needs NON_EXISTENT_PREREQ');
+        expect(lockedChip?.querySelector('svg')).not.toBeNull();
+        expect(container.querySelector('[role="article"]')?.getAttribute('data-state')).toBe('locked');
 
         cleanup();
     });
 
-    it('renders no prereqs badge when course has no prerequisite requirements', () => {
+    it('renders the available state without a locked chip when course has no prerequisite requirements', () => {
         const { container, cleanup } = setupNodeContainer({
             id: 'CO1001',
             code: 'CO1001',
@@ -154,7 +158,8 @@ describe('CourseNode Component (CF-112)', () => {
             prerequisiteRule: null,
         });
 
-        expect(container.textContent).toContain('No Prereqs');
+        expect(container.querySelector('[role="article"]')?.getAttribute('data-state')).toBe('available');
+        expect(container.querySelector('[data-testid="course-state-locked"]')).toBeNull();
 
         cleanup();
     });
@@ -184,11 +189,87 @@ describe('CourseNode Component (CF-112)', () => {
 
         const titleEl = container.querySelector('p');
         expect(titleEl).not.toBeNull();
-        expect(titleEl?.className).toContain('text-slate-100');
-        expect(titleEl?.className).toContain('font-medium');
+        expect(titleEl?.classList.contains('text-ink')).toBe(true);
+        expect(titleEl?.classList.contains('font-semibold')).toBe(true);
 
         cleanup();
     });
+
+    it('shows the Planned state with an accent border once the elective is added to the plan', () => {
+        const { container, cleanup } = setupNodeContainer({ id: 'CO544', code: 'CO544', type: 'ELECTIVE' });
+
+        const card = container.querySelector('[role="article"]') as HTMLDivElement;
+        expect(card.getAttribute('data-state')).toBe('available');
+
+        const toggleBtn = container.querySelector('button[title="Add elective to plan"]') as HTMLButtonElement;
+        expect(toggleBtn.textContent).toBe('Add to plan');
+        expect(toggleBtn.getAttribute('aria-pressed')).toBe('false');
+
+        act(() => {
+            toggleBtn.click();
+        });
+
+        expect(card.getAttribute('data-state')).toBe('planned');
+        expect(card.classList.contains('border-accent')).toBe(true);
+        expect(card.getAttribute('aria-label')).toBe('CO544: Machine Learning, 3 credits, Elective, Planned');
+        expect(toggleBtn.textContent).toBe('Planned');
+        expect(toggleBtn.getAttribute('aria-pressed')).toBe('true');
+        expect(toggleBtn.title).toBe('Remove elective from plan');
+
+        cleanup();
+    });
+
+    it('fades dimmed nodes to 30% and rings the active node in the department accent', () => {
+        const dimmed = setupNodeContainer({ code: 'CO2001', type: 'CORE' }, { highlightStatus: 'dimmed' });
+        const dimmedCard = dimmed.container.querySelector('[role="article"]') as HTMLDivElement;
+        expect(dimmedCard.classList.contains('opacity-30')).toBe(true);
+        dimmed.cleanup();
+
+        const active = setupNodeContainer({ code: 'CO2001', type: 'CORE' }, { highlightStatus: 'active' });
+        const activeCard = active.container.querySelector('[role="article"]') as HTMLDivElement;
+        expect(activeCard.classList.contains('ring-accent')).toBe(true);
+        expect(activeCard.classList.contains('opacity-30')).toBe(false);
+        active.cleanup();
+
+        const unlocked = setupNodeContainer({ code: 'CO2001', type: 'CORE' }, { highlightStatus: 'downstream' });
+        const unlockedCard = unlocked.container.querySelector('[role="article"]') as HTMLDivElement;
+        expect(unlockedCard.classList.contains('border-success')).toBe(true);
+        unlocked.cleanup();
+    });
+
+    it.each(['computer-eng', 'electrical-eng'])(
+        'names the missing %s catalog prerequisite in the locked chip until it is planned',
+        (programId) => {
+            usePlannerStore.getState().setActiveProgram(programId);
+            const elective = getProgramCourses(programId).find((c) => c.type === 'ELECTIVE');
+            expect(elective).toBeDefined();
+            if (!elective) return;
+
+            const { container, cleanup } = setupNodeContainer({
+                id: 'TEST_DEPENDENT',
+                code: 'TEST_DEPENDENT',
+                type: 'CORE',
+                recommendedSemester: 8,
+                prerequisiteRule: { type: 'COURSE', courseId: elective.id },
+            });
+
+            const card = container.querySelector('[role="article"]') as HTMLDivElement;
+            expect(card.getAttribute('data-state')).toBe('locked');
+            expect(container.querySelector('[data-testid="course-state-locked"]')?.textContent).toBe(
+                `Needs ${elective.code}`
+            );
+            expect(card.getAttribute('aria-label')).toContain(`Needs ${elective.code}`);
+
+            act(() => {
+                usePlannerStore.getState().toggleElective(elective.id);
+            });
+
+            expect(card.getAttribute('data-state')).toBe('available');
+            expect(container.querySelector('[data-testid="course-state-locked"]')).toBeNull();
+
+            cleanup();
+        }
+    );
 
     it('opens course drawer when Enter or Space key is pressed on the card', () => {
         const { container, cleanup } = setupNodeContainer({
@@ -201,7 +282,7 @@ describe('CourseNode Component (CF-112)', () => {
         const card = container.querySelector('[role="article"]') as HTMLDivElement;
         expect(card).not.toBeNull();
         expect(card.tabIndex).toBe(0);
-        expect(card.className).toContain('focus-visible:ring-1');
+        expect(card.className).toContain('focus-visible:outline-accent');
 
         expect(usePlannerStore.getState().isDrawerOpen).toBe(false);
 

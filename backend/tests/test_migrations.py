@@ -91,3 +91,38 @@ def test_extraction_jobs_migration_upgrades_and_downgrades(tmp_path: Path):
     alembic(database, "downgrade", "0002_course_updated_at")
     assert "extraction_jobs" not in table_names(database)
     assert "courses" in table_names(database)
+
+
+def extraction_job_columns(database_path: Path) -> set[str]:
+    with sqlite3.connect(database_path) as connection:
+        return {row[1] for row in connection.execute("PRAGMA table_info(extraction_jobs)")}
+
+
+def test_extraction_job_document_migration_keeps_existing_jobs(tmp_path: Path):
+    """CF-208: 0004 adds nullable document/uploaded_by/committed_by; jobs from before keep their data."""
+    database = tmp_path / "documents.db"
+    new_columns = {"document", "uploaded_by", "committed_by"}
+
+    alembic(database, "upgrade", "0003_extraction_jobs_table")
+    assert not new_columns & extraction_job_columns(database)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "INSERT INTO extraction_jobs (id, filename, content_type, file_hash, status) "
+            "VALUES ('old-job', 'old.pdf', 'application/pdf', ?, 'EXTRACTED')",
+            ("e" * 64,),
+        )
+
+    alembic(database, "upgrade", "head")
+    assert new_columns <= extraction_job_columns(database)
+    with sqlite3.connect(database) as connection:
+        row = connection.execute(
+            "SELECT filename, document, uploaded_by, committed_by FROM extraction_jobs WHERE id = 'old-job'"
+        ).fetchone()
+        assert row == ("old.pdf", None, None, None)
+        connection.execute("UPDATE extraction_jobs SET document = ? WHERE id = 'old-job'", (b"%PDF-1.7",))
+        assert connection.execute("SELECT document FROM extraction_jobs").fetchone()[0] == b"%PDF-1.7"
+
+    alembic(database, "downgrade", "0003_extraction_jobs_table")
+    assert not new_columns & extraction_job_columns(database)
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT filename FROM extraction_jobs WHERE id = 'old-job'").fetchone() == ("old.pdf",)

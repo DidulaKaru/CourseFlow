@@ -1,6 +1,7 @@
 """Tests for the MIS extraction job API and service (CF-204): upload validation, deduplication,
-background processing and atomic commit."""
+background processing and atomic commit; CF-208 stored documents, staff attribution and the job list."""
 
+import hashlib
 from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -26,6 +27,8 @@ from sqlalchemy.orm import Session, sessionmaker
 UPLOAD_URL = "/api/v1/extraction/upload"
 JOB_URL = "/api/v1/extraction/jobs/{}"
 COMMIT_URL = "/api/v1/extraction/jobs/{}/commit"
+JOBS_URL = "/api/v1/extraction/jobs"
+DOCUMENT_URL = "/api/v1/extraction/jobs/{}/document"
 
 PDF_BYTES = b"%PDF-1.7\n% CF-204 syllabus fixture\n"
 DOCX_BYTES = b"PK\x03\x04 CF-204 docx fixture"
@@ -549,3 +552,228 @@ def test_only_extracted_jobs_can_be_committed(
 def test_commit_unknown_job_returns_404(seeded: Session, db_client: TestClient, admin_headers: dict[str, str]):
     response = db_client.post(COMMIT_URL.format("missing"), json=review_payload(), headers=admin_headers)
     assert response.status_code == 404
+
+
+# ==========================================
+# CF-208: stored documents, staff attribution and the job list
+# ==========================================
+
+
+def add_job(db: Session, **fields: Any) -> ExtractionJobRecord:
+    """Insert a job directly, e.g. one uploaded before documents were stored."""
+    values: dict[str, Any] = {
+        "filename": "old.pdf", "content_type": PDF_CONTENT_TYPE, "file_hash": "c" * 64, "status": "EXTRACTED"
+    }
+    values.update(fields)
+    job = ExtractionJobRecord(**values)
+    db.add(job)
+    db.commit()
+    return job
+
+
+def test_upload_stores_the_document_and_the_uploader(
+    db_client: TestClient, reviewer_headers: dict[str, str], pipeline: FakePipeline, db_session: Session
+):
+    job = upload(db_client, reviewer_headers).json()["data"]
+
+    assert job["hasDocument"] is True
+    assert job["uploadedBy"] == "reviewer"
+    assert job["committedBy"] is None
+    assert "document" not in job
+    assert reload_job(db_session, job["jobId"]).document == PDF_BYTES
+
+
+def test_document_download_returns_the_original_bytes_inline(
+    db_client: TestClient, reviewer_headers: dict[str, str], pipeline: FakePipeline
+):
+    job_id = upload(db_client, reviewer_headers).json()["data"]["jobId"]
+
+    response = db_client.get(DOCUMENT_URL.format(job_id), headers=reviewer_headers)
+
+    assert response.status_code == 200
+    assert response.content == PDF_BYTES
+    assert response.headers["content-type"] == PDF_CONTENT_TYPE
+    assert response.headers["content-disposition"] == 'inline; filename="EE5999_MIS.pdf"'
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["cache-control"] == "private, no-store"
+
+
+def test_docx_document_is_served_with_its_own_content_type(
+    db_client: TestClient, admin_headers: dict[str, str], pipeline: FakePipeline
+):
+    job_id = upload(db_client, admin_headers, DOCX_BYTES, DOCX_CONTENT_TYPE, "outline.docx").json()["data"]["jobId"]
+
+    response = db_client.get(DOCUMENT_URL.format(job_id), headers=admin_headers)
+
+    assert response.status_code == 200
+    assert response.content == DOCX_BYTES
+    assert response.headers["content-type"] == DOCX_CONTENT_TYPE
+
+
+def test_non_ascii_filenames_use_rfc_5987_with_an_ascii_fallback(
+    db_client: TestClient, admin_headers: dict[str, str], pipeline: FakePipeline
+):
+    job_id = upload(db_client, admin_headers, filename="Übersicht Signale.pdf").json()["data"]["jobId"]
+
+    disposition = db_client.get(DOCUMENT_URL.format(job_id), headers=admin_headers).headers["content-disposition"]
+
+    assert disposition == "inline; filename=\"_bersicht Signale.pdf\"; filename*=UTF-8''%C3%9Cbersicht%20Signale.pdf"
+
+
+@pytest.mark.parametrize(
+    ("stored_name", "expected"),
+    [
+        ('say "hi".pdf', 'inline; filename="say _hi_.pdf"'),
+        ("line\r\nInjected: header.pdf", 'inline; filename="line__Injected: header.pdf"'),
+        ("back\\slash.pdf", 'inline; filename="back_slash.pdf"'),
+        ('"', 'inline; filename="_"'),
+    ],
+)
+def test_filenames_cannot_break_the_content_disposition_header(
+    stored_name: str, expected: str, db_client: TestClient, admin_headers: dict[str, str], db_session: Session
+):
+    job = add_job(db_session, filename=stored_name, document=PDF_BYTES)
+
+    response = db_client.get(DOCUMENT_URL.format(job.id), headers=admin_headers)
+
+    assert response.status_code == 200
+    assert response.headers["content-disposition"] == expected
+
+
+def test_document_of_an_unknown_job_returns_404(db_client: TestClient, admin_headers: dict[str, str]):
+    response = db_client.get(DOCUMENT_URL.format("missing"), headers=admin_headers)
+    assert response.status_code == 404
+    assert "was not found" in response.json()["detail"]
+
+
+def test_job_uploaded_before_documents_were_stored_has_none_to_download(
+    db_client: TestClient, admin_headers: dict[str, str], db_session: Session
+):
+    job = add_job(db_session)
+
+    polled = db_client.get(JOB_URL.format(job.id), headers=admin_headers).json()["data"]
+    response = db_client.get(DOCUMENT_URL.format(job.id), headers=admin_headers)
+
+    assert polled["hasDocument"] is False
+    assert polled["uploadedBy"] is None
+    assert response.status_code == 404
+    assert "Upload the same file again" in response.json()["detail"]
+
+
+def test_reuploading_identical_bytes_backfills_a_missing_document(
+    db_client: TestClient, reviewer_headers: dict[str, str], pipeline: FakePipeline, db_session: Session
+):
+    job = add_job(
+        db_session, file_hash=hashlib.sha256(PDF_BYTES).hexdigest(), extracted_data=EXTRACTED, confidence_scores=SCORES
+    )
+
+    again = upload(db_client, reviewer_headers)
+
+    assert again.status_code == 200
+    data = again.json()["data"]
+    assert data["jobId"] == job.id
+    assert data["status"] == "EXTRACTED"
+    assert data["extractedData"] == EXTRACTED
+    assert data["hasDocument"] is True
+    assert data["uploadedBy"] == "reviewer"
+    assert pipeline.calls == []
+    assert db_client.get(DOCUMENT_URL.format(job.id), headers=reviewer_headers).content == PDF_BYTES
+
+
+def test_reuploading_a_stored_document_keeps_its_original_uploader(
+    db_client: TestClient, admin_headers: dict[str, str], reviewer_headers: dict[str, str], pipeline: FakePipeline
+):
+    upload(db_client, admin_headers)
+
+    again = upload(db_client, reviewer_headers).json()["data"]
+
+    assert again["uploadedBy"] == "admin"
+    assert again["hasDocument"] is True
+
+
+def test_commit_records_the_committing_staff_member(
+    seeded: Session, db_client: TestClient, admin_headers: dict[str, str], reviewer_headers: dict[str, str],
+    pipeline: FakePipeline,
+):
+    job_id = extracted_job(db_client, admin_headers)
+
+    response = db_client.post(COMMIT_URL.format(job_id), json=review_payload(), headers=reviewer_headers)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["job"]["committedBy"] == "reviewer"
+    assert response.json()["data"]["job"]["uploadedBy"] == "admin"
+    assert reload_job(seeded, job_id).committed_by == "reviewer"
+
+
+def test_a_rejected_commit_records_no_committer(
+    seeded: Session, db_client: TestClient, admin_headers: dict[str, str], pipeline: FakePipeline
+):
+    job_id = extracted_job(db_client, admin_headers)
+
+    response = db_client.post(COMMIT_URL.format(job_id), json=review_payload(totalCredits=13), headers=admin_headers)
+
+    assert response.status_code == 422
+    job = reload_job(seeded, job_id)
+    assert job.status == "EXTRACTED"
+    assert job.committed_by is None
+
+
+def test_job_list_is_newest_first_without_file_bytes(
+    db_client: TestClient, reviewer_headers: dict[str, str], db_session: Session
+):
+    add_job(db_session, id="job-old", file_hash="1" * 64, created_at=datetime(2026, 11, 1, tzinfo=UTC))
+    add_job(db_session, id="job-new", file_hash="2" * 64, created_at=datetime(2026, 12, 1, tzinfo=UTC),
+            document=PDF_BYTES)
+    add_job(db_session, id="job-mid-b", file_hash="3" * 64, created_at=datetime(2026, 11, 15, tzinfo=UTC))
+    add_job(db_session, id="job-mid-a", file_hash="4" * 64, created_at=datetime(2026, 11, 15, tzinfo=UTC))
+
+    response = db_client.get(JOBS_URL, headers=reviewer_headers)
+
+    assert response.status_code == 200
+    assert response.json()["success"] is True
+    jobs = response.json()["data"]
+    assert [job["jobId"] for job in jobs] == ["job-new", "job-mid-a", "job-mid-b", "job-old"]
+    assert [job["hasDocument"] for job in jobs] == [True, False, False, False]
+    assert all("document" not in job for job in jobs)
+
+
+def test_job_list_filters_by_status_and_honours_the_limit(
+    db_client: TestClient, admin_headers: dict[str, str], db_session: Session
+):
+    add_job(db_session, id="failed", file_hash="1" * 64, status="FAILED", created_at=datetime(2026, 11, 1, tzinfo=UTC))
+    add_job(db_session, id="ready-1", file_hash="2" * 64, created_at=datetime(2026, 11, 2, tzinfo=UTC))
+    add_job(db_session, id="ready-2", file_hash="3" * 64, created_at=datetime(2026, 11, 3, tzinfo=UTC))
+
+    extracted = db_client.get(JOBS_URL, params={"status": "EXTRACTED"}, headers=admin_headers).json()["data"]
+    newest = db_client.get(JOBS_URL, params={"limit": 1}, headers=admin_headers).json()["data"]
+    committed = db_client.get(JOBS_URL, params={"status": "COMMITTED"}, headers=admin_headers).json()["data"]
+
+    assert [job["jobId"] for job in extracted] == ["ready-2", "ready-1"]
+    assert [job["jobId"] for job in newest] == ["ready-2"]
+    assert committed == []
+
+
+def test_job_list_defaults_to_the_50_newest(db_client: TestClient, admin_headers: dict[str, str], db_session: Session):
+    for index in range(51):
+        add_job(db_session, id=f"job-{index:02d}", file_hash=f"{index:064d}",
+                created_at=datetime(2026, 11, 1, tzinfo=UTC) + timedelta(hours=index))
+
+    jobs = db_client.get(JOBS_URL, headers=admin_headers).json()["data"]
+
+    assert len(jobs) == 50
+    assert jobs[0]["jobId"] == "job-50"
+    assert jobs[-1]["jobId"] == "job-01"
+
+
+@pytest.mark.parametrize("params", [{"limit": 0}, {"limit": 201}, {"status": "DONE"}])
+def test_job_list_rejects_invalid_query_parameters(
+    params: dict[str, Any], db_client: TestClient, admin_headers: dict[str, str]
+):
+    assert db_client.get(JOBS_URL, params=params, headers=admin_headers).status_code == 422
+
+
+def test_job_list_and_document_require_a_staff_session(db_client: TestClient, db_session: Session):
+    job = add_job(db_session, document=PDF_BYTES)
+
+    assert db_client.get(JOBS_URL).status_code == 401
+    assert db_client.get(DOCUMENT_URL.format(job.id)).status_code == 401

@@ -75,9 +75,38 @@ export function getDownstreamCourseIds(nodeId: string, edges: Edge[]): Set<strin
     return downstream;
 }
 
+interface EdgeLook {
+    stroke: string;
+    strokeWidth: number;
+    opacity: number;
+    zIndex: number;
+}
+
+// Strokes reference design tokens so the accent follows the active department.
+const RESTING_EDGE: EdgeLook = { stroke: 'var(--color-line-strong)', strokeWidth: 1.5, opacity: 1, zIndex: 0 };
+const FADED_EDGE: EdgeLook = { ...RESTING_EDGE, opacity: 0.3 };
+const PREREQUISITE_EDGE: EdgeLook = { stroke: 'var(--color-accent)', strokeWidth: 2, opacity: 1, zIndex: 1 };
+const UNLOCK_EDGE: EdgeLook = { stroke: 'var(--color-success)', strokeWidth: 2, opacity: 1, zIndex: 1 };
+
+function styleEdge(edge: Edge, { stroke, strokeWidth, opacity, zIndex }: EdgeLook): Edge {
+    return {
+        ...edge,
+        // Bezier curves read as gentle connections; highlighting never animates.
+        type: 'default',
+        animated: false,
+        zIndex,
+        style: {
+            stroke,
+            strokeWidth,
+            opacity,
+            strokeDasharray: edge.style?.strokeDasharray,
+        },
+    };
+}
+
 /**
- * Applies illumination and dimming to constellation nodes and edges
- * based on active course selection/hover in the Skyrim Skill Tree.
+ * Highlights the active course's prerequisites (accent) and the courses it unlocks (success),
+ * and fades everything else.
  */
 export function applyGraphHighlights(
     activeId: string | null,
@@ -85,7 +114,6 @@ export function applyGraphHighlights(
     edges: Edge[]
 ): GraphHighlightResult {
     if (!activeId) {
-        // Dormant State: Faint, cold starlight ray (strokeWidth: 1.25px, opacity: 0.65)
         const resetNodes: AnyCanvasNode[] = nodes.map((n) => {
             if (n.type !== 'courseNode') {
                 return n;
@@ -99,20 +127,9 @@ export function applyGraphHighlights(
             };
         });
 
-        const resetEdges: Edge[] = edges.map((e) => ({
-            ...e,
-            animated: false,
-            style: {
-                stroke: 'rgba(255, 255, 255, 0.15)',
-                strokeWidth: 1.25,
-                opacity: 0.65,
-                strokeDasharray: e.style?.strokeDasharray,
-            },
-        }));
-
         return {
             nodes: resetNodes,
-            edges: resetEdges,
+            edges: edges.map((e) => styleEdge(e, RESTING_EDGE)),
             upstreamIds: new Set<string>(),
             downstreamIds: new Set<string>(),
         };
@@ -121,7 +138,6 @@ export function applyGraphHighlights(
     const upstreamIds = getUpstreamCourseIds(activeId, edges);
     const downstreamIds = getDownstreamCourseIds(activeId, edges);
 
-    // Update nodes
     const updatedNodes: AnyCanvasNode[] = nodes.map((n) => {
         if (n.type !== 'courseNode') {
             return n;
@@ -145,7 +161,6 @@ export function applyGraphHighlights(
         };
     });
 
-    // Update edges
     const updatedEdges: Edge[] = edges.map((e) => {
         const isUpstreamEdge =
             (upstreamIds.has(e.source) || e.source === activeId) &&
@@ -156,42 +171,12 @@ export function applyGraphHighlights(
             (downstreamIds.has(e.target) || e.target === activeId);
 
         if (isUpstreamEdge) {
-            return {
-                ...e,
-                animated: true,
-                style: {
-                    stroke: '#06b6d4',
-                    strokeWidth: 1.75,
-                    opacity: 1,
-                    strokeDasharray: e.style?.strokeDasharray,
-                },
-            };
+            return styleEdge(e, PREREQUISITE_EDGE);
         }
-
         if (isDownstreamEdge) {
-            return {
-                ...e,
-                animated: true,
-                style: {
-                    stroke: '#10b981',
-                    strokeWidth: 1.75,
-                    opacity: 1,
-                    strokeDasharray: e.style?.strokeDasharray,
-                },
-            };
+            return styleEdge(e, UNLOCK_EDGE);
         }
-
-        // Non-connected paths drop to opacity: 0.08
-        return {
-            ...e,
-            animated: false,
-            style: {
-                stroke: 'rgba(255, 255, 255, 0.08)',
-                strokeWidth: 1,
-                opacity: 0.08,
-                strokeDasharray: e.style?.strokeDasharray,
-            },
-        };
+        return styleEdge(e, FADED_EDGE);
     });
 
     return {
