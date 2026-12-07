@@ -2,6 +2,8 @@
 
 **Sprint goal:** let faculty staff maintain the course catalog in the app, and turn Module Information Sheets (MIS) into catalog entries after a human review.
 
+**Language model:** extraction uses the **Gemini API**. The plan was a local model run with Ollama; the team switched on 1 December 2026 and Ollama is not used.
+
 **Planned window:** 2 to 22 November 2026. **Actual Sprint 2 commits:** 18 November to 6 December 2026.
 
 Compiled on 7 December 2026 from git history, pull requests, CI results, the sprint plans in `plans/` and `docs/SYSTEM_STATE.md`. Authorship means commit author; pairing, reviews and Jira work done outside the repository do not show up here.
@@ -26,7 +28,7 @@ Compiled on 7 December 2026 from git history, pull requests, CI results, the spr
 | US022 | Review an extraction | 8 | Didula | Done, not verified live |
 | US023 | Commit a reviewed course | 3 | Anuththara, Didula | Done, not verified live |
 | US024 | Automated quality and security checks | 13 | Ishani, Malsha, Didula | Done (one task not delivered as planned) |
-| US025 | Run the language model locally | 5 | Ishani | Dropped |
+| US025 | Run the language model locally with Ollama (replaced by Gemini) | 5 | Ishani | Dropped |
 | US026 | Staff portal (added) | Not estimated | Didula | Done |
 | US027 | Friendlier student planner (added) | Not estimated | Didula | Done |
 
@@ -114,6 +116,7 @@ Sprint tasks that are not user stories (CF-205 and CF-216, 8 points) bring the p
 **As** a lecturer, **I want** course details filled in from the document with a confidence level for each, **so that** I know what to check.
 
 **Acceptance criteria**
+- Extraction calls the Gemini API with the model named in `GEMINI_MODEL`; no local model or GPU is needed.
 - The output follows the same field rules as the course editor.
 - Every field has a confidence score; values the document does not state are left empty.
 - Courses spanning two semesters are detected with a credit split.
@@ -121,7 +124,7 @@ Sprint tasks that are not user stories (CF-205 and CF-216, 8 points) bring the p
 
 | Task | Work | Points | Done by |
 | --- | --- | --- | --- |
-| CF-232 | Language model client and prompts | 5 | Anuththara (Ollama); Didula (switch to Gemini and hardening) |
+| CF-232 | Gemini API client and prompts (planned as an Ollama client) | 5 | Anuththara (first client, for Ollama, and prompts); Didula (replaced it with the Gemini client) |
 | CF-233 | Structured extraction and confidence scores | 5 | Anuththara |
 
 ### US021: Turn prerequisite wording into rules
@@ -181,7 +184,7 @@ Sprint tasks that are not user stories (CF-205 and CF-216, 8 points) bring the p
 | CF-224 | Admin frontend test suite | 5 | Not delivered as a separate task. Tests were written with the features by Malsha; remaining gaps were covered by Didula |
 | CF-225 | Security gates and PostgreSQL CI job | 3 | Ishani |
 
-### US025: Run the language model locally (dropped)
+### US025: Run the language model locally with Ollama (dropped, replaced by Gemini)
 
 **As** a developer, **I want** the language model to run in Docker, **so that** syllabus text stays on our own machines.
 

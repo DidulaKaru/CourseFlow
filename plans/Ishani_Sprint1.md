@@ -1,5 +1,7 @@
 # Sprint 1 Implementation Plan: Ishani (QA & DevOps Engineer)
 
+> **Changed after planning (1 December 2026): CourseFlow does not use Ollama or a local model.** Extraction calls the Gemini API (`GEMINI_API_KEY`, `GEMINI_MODEL`). Every mention of Ollama, Qwen, Phi, a local SLM or GPU setup below is the original plan, not what was built. See [`docs/SYSTEM_STATE.md`](../docs/SYSTEM_STATE.md).
+
 **Official Project Role:** QA & DevOps Engineer  
 **Sprint Window:** October 12, 2026 – November 01, 2026 (3 Weeks)  
 **Sprint Goal:** Ship a working, zero-login Student Web App for 2 engineering degree programs (Computer Engineering & Electrical Engineering) rendering an 8-semester swimlane DAG canvas, interactive elective selection, >= 18 semester credit checks, 150 total credit validation, multi-semester split credits, and client-side PDF plan export. Complete Docker setup, database schema foundation, and CI/CD quality gates.  
