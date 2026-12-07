@@ -1,22 +1,19 @@
-# Canvas & Graph Feature Slice
+# Canvas & Planner Views Feature Slice
 
 ## Responsibilities
-- **Viewport Canvas (`CurriculumCanvas.tsx` - CF-111):** Embeds `@xyflow/react` (React Flow v12) with zoom, pan, minimap, and fit-view controls. Wraps node and edge collections derived from `calculateLayout()`, handles smoothstep routing with animated active highlight strokes, and implements hover/click handlers to dim non-connected nodes and illuminate upstream prerequisite dependencies and downstream unlocked electives.
-- **Dependency Highlighting Engine (`utils/graphHighlight.ts` - CF-111):** Transitive graph traversals computing upstream prerequisite chains (cyan `#06b6d4`), downstream unlocked electives (emerald `#10b981`), active focus nodes (indigo `#6366f1`), and dimmed unrelated nodes/edges (opacity 0.25).
-- **Custom CourseNode Component (`components/CourseNode.tsx` - CF-112):** Responsive Tailwind CSS v4 course card:
-  - **Connection Handles:** Left handle = Target (`type="target"`, `position={Position.Left}`), Right handle = Source (`type="source"`, `position={Position.Right}`).
-  - **Header:** Course code (e.g. `CO544`), credit pill (`3 cr`), type badge (`CORE`, `ELECTIVE`, `CAPSTONE`, `LAB`), and direct completion toggle button.
-  - **Body:** Course title with full tooltip on hover, multi-semester banner (`2-Sem Spanning`) when duration > 1 semester.
-  - **Direct Toggle on Card:** Fast checkbox/button to select/deselect elective courses directly without opening the drawer.
-  - **Footer:** Dynamic status badges: `Completed` (emerald badge), `Warning: Unmet` (amber/red alert badge displaying missing prerequisite courses and credit deficits), and `Prereqs Satisfied`.
-  - **Dynamic Styling:** Amber/red border alert when prerequisite AST rules are unmet; Indigo border for Core modules; Emerald border for Selected Electives; dynamic integration with canvas hover and selection highlight states.
-- **Semester Swimlane Headers & Credit Meters (`components/SwimlaneHeader.tsx` - CF-113):** 8 vertical semester column header banners aligned horizontally via React Flow viewport coordinate transformation ($X_{\text{screen}} = X_{\text{canvas}} \times \text{zoom} + panX$). Features real-time credit summation via `usePlannerStore.getSemesterCredits()`, multi-semester capstone split credit accounting, credit meter progress bars with minimum 18-credit markers, and dynamic compliance pills (Emerald `Valid Load` when $18 \le \text{credits} \le 24$, Rose `< 18 cr Underload` alert badge with `AlertTriangle`, and Amber `> 24 cr Overload` badge).
-- **Degree Program Selector (`components/DegreeSelector.tsx` - CF-115):** Dropdown selector allowing instant switching between degree curricula (`Computer Engineering` and `Electrical Engineering`). Invokes `setActiveProgram()` in Zustand store, clearing irrelevant selections and re-rendering the layout graph dynamically with zero page reload.
-- **Top Navigation Bar (`components/TopNav.tsx` - CF-115):** Top sticky header bar housing the CourseFlow brand identity, degree program dropdown switcher, global graduation credit meter ($N / 150\text{ Credits}$) reflecting eligibility status via `usePlannerStore.getGraduationProgress()`, and extensible action slots for client-side PDF export.
+- **`CurriculumCanvas.tsx` (CF-111):** the prerequisite graph (React Flow v12) with controls, minimap, "Fit width" and jump-to-semester buttons. Clicking a course selects it and opens its details. Hovering never fades the graph.
+- **`utils/graphHighlight.ts`:** for the selected course, highlights transitive prerequisites (`accent`) and unlocked courses (`success`) and fades the rest.
+- **`utils/viewport.ts`:** `calculateCanvasTranslateExtent` (finite camera bounds) and `getResponsiveViewport`.
+- **`components/CourseNode.tsx` (CF-112):** 240×110 card with code, credits, title and either the course type or a *Needs …* chip. Electives have an add-to-plan toggle; signed-in administrators get an edit button.
+- **`components/SwimlaneHeader.tsx` (CF-113):** semester heading with credit total and a *Light*, *Good* (18 to 24) or *Heavy load* status.
+- **`components/SemesterFeed.tsx`:** the semester list, the default view below 768px.
+- **`components/TopNav.tsx` (CF-115):** program and plan selectors, course search (Ctrl+K, `CourseSearchModal.tsx`), List/Map switch, credit progress, PDF download, theme toggle and staff access.
+- **`components/DegreeSelector.tsx`, `PlanSelector.tsx`:** switch program (each keeps its own plans) and manage plans.
 
 ## Invariants
-- Nodes are constrained to their respective semester column on the X-axis ($X = (\text{semesterIndex} - 1) \times 280\text{px}$). Dagre handles vertical ($Y$-axis) ordering only.
-- Node types (`nodeTypes`) must be declared outside component render loops to preserve memoization and ensure 60 FPS viewport rendering.
-- Left handle is strictly Target (`type="target"`), Right handle is strictly Source (`type="source"`).
-- Components read and dispatch to `usePlannerStore` (`@/core/store`).
-- Strictly adhere to `@/types/curriculum` types.
+- `<ReactFlow>` always gets a finite `translateExtent`, with `panOnScroll` (vertical), `zoomOnScroll={false}`, `zoomOnPinch` and `panOnDrag`.
+- Layout comes from `calculateLayout` (`@/core/layout`); courses stay inside their semester.
+- Declare `nodeTypes` outside render.
+- `CourseNode` handles: top (visible) and left (hidden) are targets; bottom (visible) and right (hidden) are sources.
+- Read the catalog with `useProgramCourses(activeProgramId)`; never import `mockCourses`.
+- Keep `role="article"`, `tabIndex={0}`, `aria-label` and keyboard parity on course cards.

@@ -63,7 +63,7 @@ Nothing enters the catalog until a person reviews it.
 
 1. Go to **Courses** and choose the program.
 2. Search by course code or title. Courses are grouped by semester.
-3. Select **Edit details** to change the title, description, credits, type, semesters offered, contact hours, or the credit split of a multi-semester course.
+3. Select **Edit details** to change the title, description, credits, type, recommended semester, duration, contact hours (per semester, not per week), syllabus objectives, corequisites, or the credit split of a multi-semester course.
 4. Select **Edit prerequisites** to change the prerequisite rule. CourseFlow rejects rules that refer to unknown courses, refer to the course itself, or create a loop.
 
 Course codes can't be changed. They identify the course everywhere, including inside other courses' prerequisite rules.
@@ -85,5 +85,7 @@ Accounts are configured on the server, not in the portal (ADR-002). There is one
 2. Set these environment variables on the backend (in a local environment file, wrap each hash in single quotes because it contains `$`):
    - `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`
    - `REVIEWER_USERNAME`, `REVIEWER_PASSWORD_HASH` (the lecturer account)
-   - `SECRET_KEY`: a long random string. The server refuses to start in production with the default.
-3. Restart the backend. Changing or removing an account signs that account out everywhere.
+   - `SECRET_KEY`: a long random string. In production the server refuses to sign anyone in while this is still the default.
+3. Restart the backend.
+
+Removing or renaming an account signs it out everywhere. Changing only its password does not: sessions already open last until they expire (up to 60 minutes) unless you also change `SECRET_KEY`.
