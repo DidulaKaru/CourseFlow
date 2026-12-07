@@ -1,20 +1,16 @@
 # Module Details Drawer Feature Slice
 
 ## Responsibilities
-- **Drawer Component (`ModuleDetailsDrawer.tsx` - CF-114):** Slide-over inspection panel presenting comprehensive course metadata when a canvas node is clicked.
-- **State Integration:** Bound reactively to `isDrawerOpen` and `inspectedCourse` in `usePlannerStore`.
-- **Dismissal Mechanisms:** Smooth CSS slide-out on backdrop click, header close button click, or `Escape` keypress.
-- **Content Displays:**
-  - Course code, full title, total credits pill, course type badge (`CORE`, `ELECTIVE`, `CAPSTONE`, `LAB`), and offering semesters.
-  - Comprehensive syllabus description and academic objectives.
-  - Prerequisite AST logic rendered in formatted boolean expressions with real-time satisfaction badges.
-  - Prerequisite component course dependency chips with interactive `Completed` vs `Missing` status.
-  - Mandatory co-requisite course chips requiring concurrent semester enrollment.
-  - Multi-semester credit allocation distribution timeline (e.g., `Semester 7: 3 cr` ──► `Semester 8: 3 cr`).
-  - Academic contact hours breakdown (Lectures, Labs, Tutorials per week).
-  - Interactive action controls: "Add to Study Plan" / "Remove from Study Plan" for electives, and "Mark as Completed" / "Mark as Incomplete" toggle for any module.
+- **`ModuleDetailsDrawer.tsx` (CF-114):** course details. A bottom sheet below 768px (swipe down to close), a side panel from 768px.
+- **State:** bound to `isDrawerOpen` and `inspectedCourse` in `usePlannerStore`. It shows the current catalog entry, so a staff edit appears at once.
+- **Dismissal:** close button, Escape, swipe down or backdrop tap. Focus moves into the dialog and returns on close.
+- **Content:** code, credits, semester, type and plan or locked state; description; prerequisites (advice, rule text, tappable chips); co-requisites; what the course unlocks; the credit split of multi-semester courses; contact hours.
+- **Actions:** electives can be added to or removed from the plan; mandatory courses are always included. Administrators also get edit buttons for details and prerequisites.
+
+## Known gap
+The "Weekly contact hours" block is derived from credits and course type, not from the catalog's `contactHours` (which are hours per semester). See `docs/SYSTEM_STATE.md`, section 5.
 
 ## Invariants
-- Opening and closing the drawer dispatches strictly through `openCourseDrawer` and `closeCourseDrawer` in `usePlannerStore`.
-- Never mutates course definitions directly; all customizations persist through `usePlannerStore` client-side storage.
-- Adheres strictly to contracts defined in `@/types/curriculum`.
+- Open and close only through `openCourseDrawer` and `closeCourseDrawer`.
+- Never mutate course definitions; student choices persist through `usePlannerStore`.
+- Follow the contracts in `@/types/curriculum`.

@@ -146,7 +146,7 @@ Empty states always offer the next action. Errors say what happened, reassure th
 
 ## 10. Migrating from the Skyrim theme
 
-The codebase still contains the legacy dark theme. Migrate it component by component, and don't do a big-bang rewrite.
+The migration is done: the legacy theme and its CSS are gone. The table stays as a guard against reintroducing it, for example from an old branch or sprint plan.
 
 | Legacy | Replace with |
 | --- | --- |
@@ -162,7 +162,7 @@ The codebase still contains the legacy dark theme. Migrate it component by compo
 | `text-[9px]` / `text-[10px]` / `text-[11px]` | `text-xs` at minimum, usually `text-sm` |
 | `rounded-sm` / `rounded-none` cards | `rounded-2xl` cards, `rounded-xl` buttons |
 
-`scripts/check_invariants.py` (the `ui-migration` check) rejects legacy tokens, raw hex class values and sub-12px text on **new or changed lines only**. Old code passes until someone touches it, and then the touched lines have to move to the new system.
+`scripts/check_invariants.py` (the `ui-migration` check) rejects legacy tokens, raw hex class values and sub-12px text on **new or changed lines**.
 
 ## 11. Before you merge a UI change
 

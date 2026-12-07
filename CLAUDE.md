@@ -8,7 +8,7 @@ CourseFlow renders an engineering degree curriculum (8 semesters, ~150 credits) 
 
 - **Frontend** (`frontend/`, npm workspace): React 19, TypeScript 6 (`verbatimModuleSyntax`), Vite 8, Tailwind v4, `@xyflow/react` v12, Zustand 5, `@react-pdf/renderer`, Vitest + jsdom, oxlint.
 - **Backend** (`backend/`): FastAPI + Pydantic v2, SQLAlchemy + Alembic, PostgreSQL 16 with pgvector, pytest, ruff.
-- **Deploy**: frontend on Cloudflare Pages (`wrangler.toml` → `frontend/dist`), backend on Vercel serverless (`vercel.json` → `api/index.py`, which imports `backend/app/main.py`).
+- **Deploy**: frontend on Cloudflare Pages (`wrangler.toml` → `frontend/dist`), backend on Vercel serverless. With Root Directory `backend`, Vercel serves `backend/main.py` and `backend/vercel.json` must have no rewrites (CF-227). The root `vercel.json` → `api/index.py` path is unverified.
 
 ## Commands
 
@@ -39,7 +39,7 @@ python -m pytest backend/tests/test_ast.py::test_name -q
 npm --workspace=frontend run generate-types
 ```
 
-The Husky pre-commit hook runs `lint-staged` (oxlint on staged TS, ruff on staged Python) and then `npm run typecheck`. Never use `--no-verify`. CI (`.github/workflows/ci.yml`) runs the same gate on Node 20 and Python 3.11, so don't use Python syntax newer than 3.11.
+The Husky pre-commit hook runs `lint-staged` (oxlint on staged TS, ruff on staged Python), `npm run typecheck`, `scripts/check_invariants.py` and `scripts/check_secrets.py --staged`. Never use `--no-verify`. CI (`.github/workflows/ci.yml`) runs the same gate on Node 20 and Python 3.11, so don't use Python syntax newer than 3.11. It also has a PostgreSQL job, and `security.yml` runs bandit, pip-audit, npm audit and a secret scan.
 
 ## Architecture map
 
@@ -50,30 +50,36 @@ frontend/src/
   core/store.ts                Zustand planner store, persisted as "courseflow-local-planner"
   core/algorithms/ast_evaluator.ts   prerequisite AST evaluator (depth guard > 20)
   core/api.ts                  backend client (VITE_API_BASE_URL, else same-origin /api)
+  core/hashRoute.ts, theme.ts  `#/admin…` staff portal routes; opt-in dark theme
   data/mockCourses.ts          program loader: PROGRAMS, AVAILABLE_PROGRAMS, getProgram, getProgramCourses
   data/programs/*.json         curriculum catalogs (source of truth for the UI)
   features/canvas/             CurriculumCanvas.tsx, CourseNode, SwimlaneHeader, TopNav, selectors, SemesterFeed (mobile list)
   features/canvas/utils/       viewport.ts (translateExtent, responsive viewport), graphHighlight.ts
   features/drawer/             ModuleDetailsDrawer
   features/planner/            StudyPlanPDF, ExportPdfButton
+  features/admin/              staff portal, sign-in session store, course and prerequisite editors
+  features/mis/                syllabus upload queue and extraction review
+  features/common/             ErrorBoundary, ThemeToggle, shared hooks and course status
   types/curriculum.ts          canonical TS domain types; types/api.ts is generated
 backend/app/
   main.py                      routers mounted at BOTH /api and /api/v1; GET / and /api/health
   api/deps.py                  auth guards: CurrentUser / AdminUser / StaffUser, DbSession
   api/v1/endpoints/            programs.py (GET /programs, /programs/{id}), plans.py (POST /plans/validate) are PUBLIC;
-                               auth.py (/auth/login, /refresh, /me), courses.py (POST, PUT, PATCH; ADMIN only),
-                               extraction.py (/extraction/upload, /jobs/{id}, /jobs/{id}/commit; StaffUser)
+                               auth.py (/auth/login, /refresh, /me),
+                               courses.py (reads, create/update, prerequisites, credit distribution; ADMIN only),
+                               extraction.py (upload, job list/status/document, commit; StaffUser)
   core/ast_evaluator.py        Python mirror of the TS evaluator
   core/security.py             bcrypt hashing, env-configured staff accounts, JWT issue/verify
   services/course_service.py   admin course rules + transactions (check_distribution is shared with CF-203/CF-235)
-  services/extraction_service.py  MIS job lifecycle; ExtractionPipeline seam (get_extraction_pipeline) for CF-231..234
+  services/extraction_service.py  MIS job lifecycle; ExtractionPipeline seam (get_extraction_pipeline)
+  services/                    parser, OCR, Gemini client, extractor, AST synthesizer, ingestion
   core/config.py               settings; DATA_PROGRAMS_DIR resolves backend/data → frontend/src/data → container path
   schemas/                     Pydantic DTOs, camelCase aliases (to_camel) mirroring types/curriculum.ts 1:1
-  models/, alembic/            SQLAlchemy models and migrations (0001 initial, 0002 courses.updated_at, 0003 extraction_jobs)
+  models/, alembic/            SQLAlchemy models and migrations (0001 initial, 0002 courses.updated_at, 0003 extraction_jobs, 0004 job document)
 backend/data/programs/*.json   copy of the frontend catalogs (used by serverless deploys)
 ```
 
-Each slice has a `CONTEXT.md` with deeper detail. Several of those files describe the old left-to-right 280px-column layout, so check them against the code before relying on them.
+Each slice has a `CONTEXT.md` with deeper detail.
 
 ## Invariants (condensed from agents.md — non-negotiable)
 
@@ -82,20 +88,21 @@ Each slice has a `CONTEXT.md` with deeper detail. Several of those files describ
 **Canvas camera (`CurriculumCanvas.tsx`):**
 - `<ReactFlow>` always gets a finite `translateExtent = useMemo(() => calculateCanvasTranslateExtent(layout), [layout])`. Never remove it and never make it infinite. The defaults in `viewport.ts` are top 100, bottom 200 and horizontal 120 px of padding. `minY` is floored just above Semester 1 and `maxY` is ceiled just below the last semester.
 - The canvas keeps `panOnScroll`, `panOnScrollMode={PanOnScrollMode.Vertical}`, `zoomOnScroll={false}`, `zoomOnPinch` and `panOnDrag`.
-- Mobile (< 640px) uses `getResponsiveViewport(window.innerWidth)`: zoom of about 0.25–0.28 and 16px margins. `handleJumpToSemester` offsets for the header: 70px on desktop, 90px on mobile.
+- Mobile (< 640px) uses `getResponsiveViewport(window.innerWidth)`: zoom of about 0.22–0.28 (floor 0.15) and 16px margins. `handleJumpToSemester` offsets for the header: 85px at 1280px and wider, 95px from 640px, 110px on phones.
 
-**Layout.** It is deterministic and runs top-to-bottom. Semesters stack vertically, and courses fill up to 5 column slots (`maxColumns: 5`, node 240×110). The 280px `columnWidth` and `getSemesterXCoordinate` are only kept for backward compatibility. Courses never cross semester boundaries. Declare `nodeTypes` outside render. On `CourseNode`, the left handle is the target and the right handle is the source.
+**Layout.** It is deterministic and runs top-to-bottom. Semesters stack vertically, and courses fill up to 5 column slots (`maxColumns: 5`, node 240×110). The 280px `columnWidth` and `getSemesterXCoordinate` are only kept for backward compatibility. Courses never cross semester boundaries. Declare `nodeTypes` outside render. On `CourseNode`, the top (visible) and left (hidden) handles are targets, and the bottom (visible) and right (hidden) handles are sources.
 
 **Data and domain:**
 - Never import `mockCourses` (CE-only) in UI components; it is only for tests. Resolve the catalog from the active program:
-  `const activeCourses = useMemo(() => getProgramCourses(activeProgramId), [activeProgramId]);`
+  `const activeCourses = useProgramCourses(activeProgramId);`
+  (`features/admin/store/catalogEditsStore.ts`: `getProgramCourses` plus this session's staff edits).
 - A multi-semester course is a single entity with a `creditDistribution: [{ semesterIndex, creditsAllocated }]`. Never create split codes like `CE4001_A`/`_B`.
 - Prerequisite AST node types are `AND`, `OR`, `COURSE` and `CREDIT_THRESHOLD` (with `minCredits >= 0`). Both evaluators stop at `depth > 20`. Keep the TS and Python evaluators behaviorally identical.
 - Never edit course codes, titles or credits. They are official catalog data.
 - **The program JSON exists in two places**: `frontend/src/data/programs/` and `backend/data/programs/`. They are currently byte-identical. Change both together, or the deployed backend will drift from the UI.
 - If you change the schema, update `types/curriculum.ts`, the Pydantic schemas and the generated `api.ts` together.
 
-**State.** Students never authenticate. The store persists under `courseflow-local-planner`. It is **at `version: 2`** (agents.md still says 1, which is out of date). Any change to the persisted shape needs a version bump and a `migrate()` branch that upgrades older states. Plans are partitioned by program (`plans: Record<programId, StudyPlan[]>`). Users move plans between devices with JSON export/import.
+**State.** Students never authenticate. The store persists under `courseflow-local-planner`. It is **at `version: 2`**. Any change to the persisted shape needs a version bump and a `migrate()` branch that upgrades older states. Plans are partitioned by program (`plans: Record<programId, StudyPlan[]>`). The store has JSON `exportPlan` / `importPlan` for moving plans between devices, but no screen calls them yet.
 
 **Backend.** There is exactly one PostgreSQL instance. Keep foreign-key integrity (for example `alumni_ratings.course_id → courses.id`). Make schema changes with Alembic migrations, chained onto a single head.
 
@@ -109,10 +116,11 @@ Each slice has a `CONTEXT.md` with deeper detail. Several of those files describ
 
 - **Phone first.** Design at 375px (minimum 320px), then enhance for desktop. Most students use phones. Below 768px the semester list (`SemesterFeed`) is the default, and details open in a bottom sheet.
 - **Mobile rules.** Touch targets are at least 44px, body text 16px, nothing below 12px, no horizontal scroll and no hover-only affordances. Primary actions sit in the thumb zone, with safe-area insets. Use `min-h-dvh`, not `h-screen`. Never disable pinch zoom.
-- **Look.** Warm light surfaces (`bg-canvas`, `bg-surface`, `border-line`, `text-ink*`), `rounded-2xl` cards, `rounded-xl` buttons, `rounded-full` chips and gentle `shadow-sm`. Use Plus Jakarta Sans for headings and Inter for body text, in sentence case. Don't use dark backgrounds, glows, gradients or emoji (use Lucide icons).
+- **Look.** Warm light surfaces (`bg-canvas`, `bg-surface`, `border-line`, `text-ink*`), `rounded-2xl` cards, `rounded-xl` buttons, `rounded-full` chips and gentle `shadow-sm`. Use Plus Jakarta Sans for headings and Inter for body text, in sentence case. Don't design dark-first, and don't use glows, gradients or emoji (use Lucide icons).
 - **Tokens only.** Never put raw hex in classes. The department accent (`bg-accent`, `text-accent-strong`, `bg-accent-soft`) switches on `document.documentElement.dataset.department`: `ce` is teal `#0F766E` and `ee` is orange `#C2410C`.
 - **States** pair color, an icon and a label (*Completed*, *Planned*, *Needs CO2210*). Copy is friendly and specific, and catalog strings stay verbatim.
-- **Migration.** The code is still Skyrim-styled. The `ui-migration` check holds **new or changed lines** to the new system (no legacy tokens, raw hex or sub-12px text), so a component migrates when you touch it.
+- **Migration.** The screens have moved to the new system. The `ui-migration` check holds **new or changed lines** to it (no legacy tokens, raw hex or sub-12px text).
+- **Dark theme** is opt-in and token-only (`core/theme.ts`); components never use `dark:` variants.
 - Keep existing a11y attributes (`role="article"`, `tabIndex={0}`, `aria-label`) and keyboard parity. Contrast must meet WCAG AA.
 
 ## Code conventions
@@ -144,7 +152,7 @@ This project is built mostly by agents with little human review. Write code a ca
 | Claude Code hooks | Never prompts, so sessions can run unattended. Automatically denies (with the reason) `--no-verify`, pushes to main/dev, force-push, hook bypasses, destructive git/DB commands, `.env`, edits to existing migrations or catalog facts, and edits that reduce test assertions. Re-checks each edited file. Runs the gate before the turn ends | `.claude/settings.json`, `.claude/hooks/cf_guard.py` |
 | Skills | `/ship-ticket` (workflow), `/courseflow-ui` (visual design, mobile-first), `/curriculum-data`, `/contract-change` | `.claude/skills/` |
 | Reviewer agents | `invariant-auditor` (correctness and invariants), `design-critic` (UI craft). Both are read-only | `.claude/agents/` |
-| Pre-commit and CI | lint-staged, typecheck and invariants locally. CI adds the full test suites, coverage of at least 85% and an invariants job diffed against the PR base | `.husky/pre-commit`, `.github/workflows/ci.yml` |
+| Pre-commit and CI | lint-staged, typecheck, invariants and secret scan locally. CI adds the full test suites, coverage of at least 85% and an invariants job diffed against the PR base | `.husky/pre-commit`, `.github/workflows/ci.yml` |
 | Regression locks | Tests that fail if any of the above is weakened | `backend/tests/test_guardrails.py`, `test_ci_workflow.py`, `test_precommit_config.py` |
 
 If a guardrail blocks you, fix the cause. Never work around it (with a shell edit, a renamed file or a weakened test). If you think the guardrail itself is wrong, or the user explicitly asked for the blocked action, finish everything else and explain the block in your final report. The user may be away from the keyboard, so don't stall. Set `CF_SKIP_STOP_GATE=1` only when the user asks you to. A UI rule exception needs an inline `cf-allow: <reason>`.
@@ -158,4 +166,4 @@ If a guardrail blocks you, fix the cause. Never work around it (with a shell edi
 
 ## Other docs
 
-`README.md` covers the product vision. `docs/SYSTEM_STATE.md` is the living status, remaining-work list and settled decisions (update it in the PR that changes the state). `docs/ARCHITECTURE.md` is the technical spec, `docs/DEPLOYMENT.md` the deploy runbook, and ADRs are in `docs/adr/`. The per-member sprint plans in `plans/` are historical and not maintained; do not treat them as requirements.
+`README.md` covers the product vision. `docs/SYSTEM_STATE.md` is the living status, remaining-work list and settled decisions (update it in the PR that changes the state). `docs/ARCHITECTURE.md` is the technical spec, `docs/DEPLOYMENT.md` the deploy runbook, `docs/ADMIN_PORTAL_GUIDE.md` the staff user guide, and ADRs are in `docs/adr/`. The per-member sprint plans in `plans/` are historical and not maintained; do not treat them as requirements.
