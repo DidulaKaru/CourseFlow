@@ -74,4 +74,19 @@ describe.each(['computer-eng', 'electrical-eng'])('CurriculumCanvas hover (%s)',
         expect(labels).not.toContain('Fit width');
         expect(document.querySelector('[aria-label^="Jump to Semester"]')).toBeNull();
     });
+
+    // Regression: the legend was hidden below the md breakpoint and the bar floated over the graph, covering the
+    // Semester 1 title once the map was scrolled to the top.
+    it('lists the legend at every width and keeps it out of the map area', () => {
+        renderCanvas();
+        const legend = document.querySelector('[aria-label="Graph legend"]') as HTMLElement;
+        expect(legend).not.toBeNull();
+        expect(legend.className).not.toMatch(/\bhidden\b/);
+        expect(legend.textContent).toContain('Prerequisite');
+
+        const bar = legend.parentElement as HTMLElement;
+        expect(bar.className).not.toMatch(/\babsolute\b/);
+        expect(bar.parentElement?.querySelector('.react-flow')).not.toBeNull();
+        expect(bar.contains(document.querySelector('.react-flow'))).toBe(false);
+    });
 });

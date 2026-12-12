@@ -85,7 +85,7 @@ describe('CourseNode Component (CF-112)', () => {
         document.body.innerHTML = '';
     });
 
-    it('renders title, credits and type label, keeping the code in the accessible name only', () => {
+    it('renders title and credits, keeping the code and type in the accessible name only', () => {
         const { container, cleanup } = setupNodeContainer({
             code: 'CO1002',
             title: 'Programming Methodology',
@@ -98,7 +98,8 @@ describe('CourseNode Component (CF-112)', () => {
         expect(container.textContent).not.toContain('CO1002');
         expect(container.textContent).toContain('Programming Methodology');
         expect(container.textContent).toContain('3 cr');
-        expect(container.textContent).toContain('Core');
+        expect(container.textContent).not.toContain('Core');
+        expect(card.getAttribute('aria-label')).toContain('Core');
 
         cleanup();
     });
@@ -109,13 +110,12 @@ describe('CourseNode Component (CF-112)', () => {
         ['GENERAL_ELECTIVE', 'GE', 'type-general'],
         ['CAPSTONE', 'Capstone', 'type-capstone'],
         ['LAB', 'Lab', 'type-lab'],
-    ] as const)('colors the %s stripe and tag with its own type token', (type, label, token) => {
+    ] as const)('colors the %s stripe with its own type token and prints no tag', (type, label, token) => {
         const { container, cleanup } = setupNodeContainer({ type });
 
         const stripe = container.querySelector('[data-testid="course-type-stripe"]');
         expect(stripe?.classList.contains(`bg-${token}`)).toBe(true);
-        const tag = [...container.querySelectorAll('span')].find((el) => el.textContent === label);
-        expect(tag?.classList.contains(`text-${token}`)).toBe(true);
+        expect([...container.querySelectorAll('span')].some((el) => el.textContent === label)).toBe(false);
 
         cleanup();
     });
@@ -211,6 +211,38 @@ describe('CourseNode Component (CF-112)', () => {
         expect(titleEl).not.toBeNull();
         expect(titleEl?.classList.contains('text-ink')).toBe(true);
         expect(titleEl?.classList.contains('font-semibold')).toBe(true);
+
+        cleanup();
+    });
+
+    it.each(['TECHNICAL_ELECTIVE', 'GENERAL_ELECTIVE'] as const)(
+        'makes a %s see-through until it is added to the plan, then opaque',
+        (type) => {
+            const { container, cleanup } = setupNodeContainer({ type });
+            const card = container.querySelector('[role="article"]') as HTMLDivElement;
+
+            expect(card.getAttribute('data-in-plan')).toBe('false');
+            expect(card.classList.contains('bg-surface/40')).toBe(true);
+            expect(card.classList.contains('bg-surface')).toBe(false);
+
+            act(() => {
+                (container.querySelector('button[aria-pressed]') as HTMLButtonElement).click();
+            });
+
+            expect(card.getAttribute('data-in-plan')).toBe('true');
+            expect(card.classList.contains('bg-surface')).toBe(true);
+            expect(card.classList.contains('bg-surface/40')).toBe(false);
+
+            cleanup();
+        }
+    );
+
+    it.each(['CORE', 'CAPSTONE'] as const)('keeps a %s course opaque because it is always in the plan', (type) => {
+        const { container, cleanup } = setupNodeContainer({ type });
+        const card = container.querySelector('[role="article"]') as HTMLDivElement;
+
+        expect(card.getAttribute('data-in-plan')).toBe('true');
+        expect(card.classList.contains('bg-surface')).toBe(true);
 
         cleanup();
     });

@@ -233,14 +233,14 @@ function InnerCurriculumCanvas({
     }, [activeCourseId, courses]);
 
     return (
-        <div className={`relative h-full w-full overflow-hidden bg-canvas font-sans text-ink ${className}`}>
-            <div className="pointer-events-auto absolute left-2 right-16 top-2 z-10 flex max-w-[calc(100vw-5rem)] flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-surface px-3 py-2 shadow-sm sm:left-4 sm:right-auto sm:top-4 sm:max-w-none sm:px-4">
+        <div className={`flex h-full w-full flex-col overflow-hidden bg-canvas font-sans text-ink ${className}`}>
+            <div className="z-10 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-surface px-3 py-2 sm:px-4">
                 <div className="flex min-w-0 items-baseline gap-2">
                     <span className="truncate font-display text-sm font-semibold text-ink">{programName}</span>
                     <span className="shrink-0 text-sm tabular-nums text-ink-muted">{courses.length} courses</span>
                 </div>
 
-                <ul className="hidden items-center gap-3 text-xs text-ink-muted md:flex" aria-label="Graph legend">
+                <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted" aria-label="Graph legend">
                     {LEGEND_TYPES.map(({ label, title, stripe }) => (
                         <li key={label} className="flex items-center gap-1.5" title={title}>
                             <span className={`h-3 w-1 rounded-full ${stripe}`} aria-hidden="true" />
@@ -260,99 +260,101 @@ function InnerCurriculumCanvas({
                 </ul>
             </div>
 
-            <div className="absolute right-2 top-2 z-10 md:hidden">
-                <button
-                    type="button"
-                    onClick={() => setShowMobileRadar((prev) => !prev)}
-                    className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface text-ink-muted shadow-sm hover:bg-surface-muted hover:text-ink ${FOCUS_RING}`}
-                    title="Show or hide the minimap"
-                    aria-label="Toggle minimap"
-                    aria-pressed={showMobileRadar}
-                >
-                    <MapIcon className="h-5 w-5" aria-hidden="true" />
-                </button>
-            </div>
-
-            {activeCourse && (
-                <div className="absolute bottom-4 left-1/2 z-10 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-2 text-sm shadow-lg sm:bottom-6">
-                    <div className="flex min-w-0 items-baseline gap-2">
-                        <span className="shrink-0 font-medium tabular-nums tracking-wide text-accent-strong">
-                            {activeCourse.code}
-                        </span>
-                        <span className="max-w-[120px] truncate text-ink-muted sm:max-w-[220px]">
-                            {activeCourse.title}
-                        </span>
-                    </div>
-                    <div className="hidden shrink-0 items-center gap-3 text-xs text-ink-muted sm:flex">
-                        <span className="flex items-center gap-1.5">
-                            <span className="h-0.5 w-3 rounded-full bg-accent" aria-hidden="true" />
-                            {upstreamCount} {upstreamCount === 1 ? 'prerequisite' : 'prerequisites'}
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                            <span className="h-0.5 w-3 rounded-full bg-success" aria-hidden="true" />
-                            Unlocks {downstreamCount}
-                        </span>
-                    </div>
+            <div className="relative min-h-0 flex-1">
+                <div className="absolute right-2 top-2 z-10 md:hidden">
                     <button
                         type="button"
-                        onClick={() => openCourseDrawer(activeCourse)}
-                        className={`${HUD_BUTTON} shrink-0 border-accent bg-accent px-3 text-white hover:bg-accent-strong hover:text-white`}
-                        title="Open full course details"
+                        onClick={() => setShowMobileRadar((prev) => !prev)}
+                        className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface text-ink-muted shadow-sm hover:bg-surface-muted hover:text-ink ${FOCUS_RING}`}
+                        title="Show or hide the minimap"
+                        aria-label="Toggle minimap"
+                        aria-pressed={showMobileRadar}
                     >
-                        Details
+                        <MapIcon className="h-5 w-5" aria-hidden="true" />
                     </button>
-                    {selectedCourseId && (
-                        <button type="button" onClick={handlePaneClick} className={`${HUD_BUTTON} shrink-0 px-3`}>
-                            Clear
-                        </button>
-                    )}
                 </div>
-            )}
 
-            <ReactFlow
-                nodes={nodes}
-                edges={edges}
-                onNodesChange={onNodesChange}
-                onEdgesChange={onEdgesChange}
-                onNodeClick={handleNodeClick}
-                onPaneClick={handlePaneClick}
-                nodeTypes={nodeTypes}
-                defaultEdgeOptions={defaultEdgeOptions}
-                panOnScroll={true}
-                panOnScrollMode={PanOnScrollMode.Vertical}
-                zoomOnScroll={false}
-                zoomOnPinch={true}
-                panOnDrag={true}
-                translateExtent={translateExtent}
-                defaultViewport={initialViewport}
-                minZoom={0.12}
-                maxZoom={2.5}
-                nodesDraggable={false}
-                nodesConnectable={false}
-                elementsSelectable={true}
-                proOptions={{ hideAttribution: true }}
-                className="h-full w-full"
-            >
-                <Controls
-                    showInteractive={false}
-                    className="!overflow-hidden !rounded-xl !border !border-line !bg-surface !shadow-sm [&>button]:!h-9 [&>button]:!w-9 [&>button]:!border-b [&>button]:!border-line [&>button]:!bg-surface [&>button]:!fill-ink-muted [&>button]:!text-ink-muted [&>button:hover]:!bg-surface-muted [&>button:last-child]:!border-b-0"
-                />
+                {activeCourse && (
+                    <div className="absolute bottom-4 left-1/2 z-10 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-2 text-sm shadow-lg sm:bottom-6">
+                        <div className="flex min-w-0 items-baseline gap-2">
+                            <span className="shrink-0 font-medium tabular-nums tracking-wide text-accent-strong">
+                                {activeCourse.code}
+                            </span>
+                            <span className="max-w-[120px] truncate text-ink-muted sm:max-w-[220px]">
+                                {activeCourse.title}
+                            </span>
+                        </div>
+                        <div className="hidden shrink-0 items-center gap-3 text-xs text-ink-muted sm:flex">
+                            <span className="flex items-center gap-1.5">
+                                <span className="h-0.5 w-3 rounded-full bg-accent" aria-hidden="true" />
+                                {upstreamCount} {upstreamCount === 1 ? 'prerequisite' : 'prerequisites'}
+                            </span>
+                            <span className="flex items-center gap-1.5">
+                                <span className="h-0.5 w-3 rounded-full bg-success" aria-hidden="true" />
+                                Unlocks {downstreamCount}
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => openCourseDrawer(activeCourse)}
+                            className={`${HUD_BUTTON} shrink-0 border-accent bg-accent px-3 text-white hover:bg-accent-strong hover:text-white`}
+                            title="Open full course details"
+                        >
+                            Details
+                        </button>
+                        {selectedCourseId && (
+                            <button type="button" onClick={handlePaneClick} className={`${HUD_BUTTON} shrink-0 px-3`}>
+                                Clear
+                            </button>
+                        )}
+                    </div>
+                )}
 
-                <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="var(--color-line-strong)" />
+                <ReactFlow
+                    nodes={nodes}
+                    edges={edges}
+                    onNodesChange={onNodesChange}
+                    onEdgesChange={onEdgesChange}
+                    onNodeClick={handleNodeClick}
+                    onPaneClick={handlePaneClick}
+                    nodeTypes={nodeTypes}
+                    defaultEdgeOptions={defaultEdgeOptions}
+                    panOnScroll={true}
+                    panOnScrollMode={PanOnScrollMode.Vertical}
+                    zoomOnScroll={false}
+                    zoomOnPinch={true}
+                    panOnDrag={true}
+                    translateExtent={translateExtent}
+                    defaultViewport={initialViewport}
+                    minZoom={0.12}
+                    maxZoom={2.5}
+                    nodesDraggable={false}
+                    nodesConnectable={false}
+                    elementsSelectable={true}
+                    proOptions={{ hideAttribution: true }}
+                    className="h-full w-full"
+                >
+                    <Controls
+                        showInteractive={false}
+                        className="!overflow-hidden !rounded-xl !border !border-line !bg-surface !shadow-sm [&>button]:!h-9 [&>button]:!w-9 [&>button]:!border-b [&>button]:!border-line [&>button]:!bg-surface [&>button]:!fill-ink-muted [&>button]:!text-ink-muted [&>button:hover]:!bg-surface-muted [&>button:last-child]:!border-b-0"
+                    />
 
-                <MiniMap
-                    nodeColor={getMiniMapNodeColor}
-                    nodeStrokeWidth={0}
-                    nodeBorderRadius={8}
-                    zoomable
-                    pannable
-                    bgColor="var(--color-surface)"
-                    maskColor="color-mix(in srgb, var(--color-ink) 6%, transparent)"
-                    className={`!overflow-hidden !rounded-2xl !border !border-line !shadow-sm ${
-                        showMobileRadar ? '!block' : '!hidden md:!block'
-                    }`}
-                />
-            </ReactFlow>
+                    <Background variant={BackgroundVariant.Dots} gap={24} size={1.5} color="var(--color-line-strong)" />
+
+                    <MiniMap
+                        nodeColor={getMiniMapNodeColor}
+                        nodeStrokeWidth={0}
+                        nodeBorderRadius={8}
+                        zoomable
+                        pannable
+                        bgColor="var(--color-surface)"
+                        maskColor="color-mix(in srgb, var(--color-ink) 6%, transparent)"
+                        className={`!overflow-hidden !rounded-2xl !border !border-line !shadow-sm ${
+                            showMobileRadar ? '!block' : '!hidden md:!block'
+                        }`}
+                    />
+                </ReactFlow>
+            </div>
         </div>
     );
 }
