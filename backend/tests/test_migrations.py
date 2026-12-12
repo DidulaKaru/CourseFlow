@@ -38,6 +38,18 @@ def test_migration_chain_has_a_single_head(tmp_path: Path):
     assert len(heads) == 1, heads
 
 
+def test_revision_ids_fit_the_postgresql_version_column():
+    """alembic_version.version_num is VARCHAR(32) on PostgreSQL; SQLite ignores the limit, so only CI's Postgres job would notice."""
+    revisions = {}
+    for path in sorted((BACKEND_DIR / "alembic" / "versions").glob("*.py")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("revision"):
+                revisions[path.name] = line.split("=", 1)[1].strip().strip("\"'")
+    assert revisions
+    too_long = {name: revision for name, revision in revisions.items() if len(revision) > 32}
+    assert too_long == {}, too_long
+
+
 def test_updated_at_migration_upgrades_and_downgrades(tmp_path: Path):
     database = tmp_path / "migrate.db"
 

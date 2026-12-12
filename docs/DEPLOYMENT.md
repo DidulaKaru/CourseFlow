@@ -35,7 +35,7 @@ Neon provides 0.5 GiB of storage, autoscaling compute, and native connection poo
    ```
 
 ### Step 3: Create the Schema and Seed Data
-Schema changes ship as Alembic revisions (`0001_initial_curriculum_tables` through `0005_baskets_accounts_elective_types`). From your local terminal, point `DATABASE_URL` at your Neon database:
+Schema changes ship as Alembic revisions (`0001_initial_curriculum_tables` through `0005_baskets_and_accounts`). From your local terminal, point `DATABASE_URL` at your Neon database:
 
 ```powershell
 $env:DATABASE_URL="postgresql://neondb_owner:npg_password@ep-cool-fog-12345678-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require"

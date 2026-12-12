@@ -1,6 +1,6 @@
 """0005 credit baskets, portal staff accounts, and general / technical elective types
 
-Revision ID: 0005_baskets_accounts_elective_types
+Revision ID: 0005_baskets_and_accounts
 Revises: 0004_extraction_job_document
 Create Date: 2026-12-12 12:00:00.000000
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "0005_baskets_accounts_elective_types"
+revision: str = "0005_baskets_and_accounts"
 down_revision: str | None = "0004_extraction_job_document"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
