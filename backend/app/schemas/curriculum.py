@@ -77,12 +77,22 @@ LogicalRuleNode.model_rebuild()
 
 
 class CourseType(str, Enum):
-    """Course classification."""
+    """Course classification. Electives are either general (GE) or technical (TE)."""
 
     CORE = "CORE"
-    ELECTIVE = "ELECTIVE"
+    GENERAL_ELECTIVE = "GENERAL_ELECTIVE"
+    TECHNICAL_ELECTIVE = "TECHNICAL_ELECTIVE"
     LAB = "LAB"
     CAPSTONE = "CAPSTONE"
+
+
+# Students choose these; every other type is part of the fixed plan.
+ELECTIVE_TYPES = frozenset({CourseType.GENERAL_ELECTIVE, CourseType.TECHNICAL_ELECTIVE})
+
+
+def is_elective(course_type: CourseType) -> bool:
+    """True for course types a student opts into rather than takes by default."""
+    return course_type in ELECTIVE_TYPES
 
 
 class SemesterTerm(str, Enum):
@@ -155,8 +165,20 @@ class Course(CamelModel):
 
 
 # ==========================================
-# 3. Degree Program Container & Summaries
+# 3. Credit Baskets, Degree Program Container & Summaries
 # ==========================================
+
+
+class CreditBasket(CamelModel):
+    """A named group of courses from which a student must plan at least ``required_credits``.
+
+    A course belongs to at most one basket within a program, so no credit counts twice.
+    """
+
+    id: int = Field(..., description="Basket identifier, unique across programs")
+    name: str = Field(..., description="Basket name shown to students, e.g. 'Management electives'")
+    required_credits: int = Field(..., ge=1, description="Minimum planned credits from this basket")
+    course_ids: list[str] = Field(default_factory=list, description="Courses that count toward the basket")
 
 
 class DegreeProgram(CamelModel):
@@ -180,6 +202,10 @@ class DegreeProgram(CamelModel):
     semesters_count: int = Field(
         default=8,
         description="Total duration in semesters",
+    )
+    baskets: list[CreditBasket] = Field(
+        default_factory=list,
+        description="Credit requirements a plan must meet besides the overall total",
     )
     courses: list[Course] = Field(
         default_factory=list,
@@ -342,3 +368,73 @@ class CourseListResponse(CamelModel):
 
     success: Literal[True] = True
     data: list[AdminCourse]
+
+
+# ==========================================
+# 5. Admin Credit Basket Contracts
+# ==========================================
+
+BasketName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+class BasketWrite(StrictCamelModel):
+    """Create or fully replace a credit basket (POST, PUT)."""
+
+    name: BasketName
+    required_credits: int = Field(..., ge=1, description="Minimum planned credits from the basket's courses")
+    course_ids: list[str] = Field(..., min_length=1, max_length=200, description="Courses in the basket")
+
+    @field_validator("course_ids", mode="before")
+    @classmethod
+    def normalize_course_ids(cls, value: object) -> object:
+        """Course IDs are stored upper-case without surrounding whitespace."""
+        if isinstance(value, list):
+            return [item.strip().upper() if isinstance(item, str) else item for item in value]
+        return value
+
+
+class BasketCreate(BasketWrite):
+    """Create a basket inside a degree program."""
+
+    program_id: str = Field(..., min_length=1, description="Degree program that owns the basket")
+
+
+class BasketResponse(CamelModel):
+    """Standard success envelope for one basket."""
+
+    success: Literal[True] = True
+    data: CreditBasket
+
+
+class BasketListResponse(CamelModel):
+    """Standard success envelope for a program's baskets."""
+
+    success: Literal[True] = True
+    data: list[CreditBasket]
+
+
+# ==========================================
+# 6. Admin Catalog Contracts (replacing mock data with the real catalog, ADR-003)
+# ==========================================
+
+
+class ProgramResetRequest(StrictCamelModel):
+    """Typed confirmation: the program's ID, so a reset is never one stray click."""
+
+    confirm_program_id: str = Field(..., description="Must equal the program being reset")
+
+
+class ProgramResetResult(CamelModel):
+    """What a reset removed. Courses still in another program are only detached, never deleted."""
+
+    program_id: str
+    courses_detached: int = Field(..., description="Courses taken out of this program but kept for another one")
+    courses_deleted: int = Field(..., description="Courses deleted because no program holds them any more")
+    baskets_deleted: int
+
+
+class ProgramResetResponse(CamelModel):
+    """Standard success envelope for a program reset."""
+
+    success: Literal[True] = True
+    data: ProgramResetResult

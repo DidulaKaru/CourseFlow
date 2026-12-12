@@ -47,7 +47,7 @@ def review(code: str, **overrides: object) -> ExtractionCommitRequest:
         "description": "Design and test switching converters.",
         "totalCredits": 3,
         "recommendedSemester": 8,
-        "type": "ELECTIVE",
+        "type": "TECHNICAL_ELECTIVE",
         "offeredSemesters": ["FALL"],
         "contactHours": {"lecture": 28, "lab": 14, "tutorial": 0},
         "prerequisiteRule": None,

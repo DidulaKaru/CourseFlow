@@ -273,7 +273,7 @@ EE_LINES = [
 ]
 EE_ANSWER = {
     "code": "EE5999", "title": "Power Electronics Studio", "description": "", "totalCredits": 3,
-    "durationSemesters": 1, "courseType": "ELECTIVE", "offeredSemesters": ["FALL"], "recommendedSemester": 5,
+    "durationSemesters": 1, "courseType": "TECHNICAL_ELECTIVE", "offeredSemesters": ["FALL"], "recommendedSemester": 5,
     "corequisites": [], "syllabusObjectives": [], "contactHours": None, "contactHoursPerWeek": False,
     "prerequisiteText": None,
 }

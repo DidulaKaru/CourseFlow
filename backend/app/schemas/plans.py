@@ -55,6 +55,16 @@ class PrerequisiteValidationDetail(CamelModel):
     summary: str
 
 
+class BasketValidationDetail(CamelModel):
+    """Planned credits against one credit basket's requirement."""
+
+    basket_id: int
+    name: str
+    required_credits: int
+    planned_credits: int
+    is_satisfied: bool
+
+
 class PlanValidationResponse(CamelModel):
     """Comprehensive plan validation report."""
 
@@ -76,7 +86,11 @@ class PlanValidationResponse(CamelModel):
     )
     is_graduation_eligible: bool = Field(
         ...,
-        description="True if total planned credits reach graduation requirement",
+        description="True if planned credits reach the graduation total and every basket requirement",
+    )
+    baskets: list[BasketValidationDetail] = Field(
+        default_factory=list,
+        description="Planned credits for each of the program's credit baskets",
     )
     semesters: list[SemesterValidationDetail] = Field(
         default_factory=list,

@@ -1,127 +1,45 @@
-"""Degree Program curriculum metadata endpoints."""
+"""Degree program curriculum endpoints. Public: students never authenticate (ADR-001)."""
 
-import json
-import logging
-import re
-from pathlib import Path
+from fastapi import APIRouter, HTTPException, Response, status
 
-from fastapi import APIRouter, HTTPException, status
-
-from app.core.config import settings
-from app.schemas.curriculum import (
-    DegreeProgram,
-    DegreeProgramSummary,
-)
-
-logger = logging.getLogger(__name__)
-SAFE_ID_REGEX = re.compile(r"^[a-zA-Z0-9_-]+$")
-
-PROGRAM_FILE_MAP: dict[str, str] = {
-    "computer-eng": "computer_engineering.json",
-    "computer_engineering": "computer_engineering.json",
-    "electrical-eng": "electrical_engineering.json",
-    "electrical_engineering": "electrical_engineering.json",
-}
+from app.api.deps import DbSession
+from app.schemas.curriculum import DegreeProgram, DegreeProgramSummary
+from app.services import program_service
 
 router = APIRouter()
 
-
-def load_program_by_id(program_id: str) -> DegreeProgram | None:
-    """Load a degree program by ID from verified JSON catalog files."""
-    if not SAFE_ID_REGEX.match(program_id):
-        return None
-
-    filename_variants = [
-        PROGRAM_FILE_MAP.get(program_id),
-        f"{program_id}.json",
-        f"{program_id.replace('-', '_')}.json",
-        f"{program_id.replace('_', '-')}.json",
-    ]
-
-    search_dirs = [
-        settings.DATA_PROGRAMS_DIR,
-        Path(__file__).resolve().parent.parent.parent.parent / "data" / "programs",
-    ]
-
-    for variant in filename_variants:
-        if not variant:
-            continue
-        for base_dir in search_dirs:
-            target_path = base_dir / variant
-            if target_path.exists():
-                try:
-                    with open(target_path, encoding="utf-8") as f:
-                        prog = DegreeProgram.model_validate(json.load(f))
-                        if prog.id == program_id or variant == PROGRAM_FILE_MAP.get(program_id):
-                            return prog
-                except (OSError, json.JSONDecodeError, ValueError) as e:
-                    logger.warning(f"Failed to load program {program_id} from {target_path}: {e}")
-                    continue
-
-    for base_dir in search_dirs:
-        if base_dir.exists():
-            for target_path in base_dir.glob("*.json"):
-                try:
-                    with open(target_path, encoding="utf-8") as f:
-                        prog = DegreeProgram.model_validate(json.load(f))
-                        if prog.id == program_id:
-                            return prog
-                except (OSError, json.JSONDecodeError, ValueError):
-                    continue
-
-    return None
+# Staff edits must reach students on their next request, so no browser or CDN may serve a stored copy.
+NO_STORE = "no-store"
+# Tells the planner whether it got the live curriculum or the bundled fallback, which it must not keep as live.
+CATALOG_SOURCE_HEADER = "X-Catalog-Source"
 
 
 @router.get(
     "",
     response_model=list[DegreeProgramSummary],
     summary="List Degree Programs",
-    description="Retrieve high-level summaries for all available engineering degree programs.",
+    description="High-level summaries of every degree program (database first, then the bundled catalogs).",
 )
-def list_programs() -> list[DegreeProgramSummary]:
-    """Retrieve all degree program summaries from verified disk programs."""
-    summaries: list[DegreeProgramSummary] = []
-    seen_ids: set[str] = set()
-
-    search_dirs = [
-        settings.DATA_PROGRAMS_DIR,
-        Path(__file__).resolve().parent.parent.parent.parent / "data" / "programs",
-    ]
-
-    for programs_dir in search_dirs:
-        if programs_dir.exists():
-            for path in sorted(programs_dir.glob("*.json")):
-                try:
-                    with open(path, encoding="utf-8") as f:
-                        prog = DegreeProgram.model_validate(json.load(f))
-                        if prog.id not in seen_ids:
-                            seen_ids.add(prog.id)
-                            summaries.append(
-                                DegreeProgramSummary(
-                                    id=prog.id,
-                                    name=prog.name,
-                                    department=prog.department,
-                                    total_credits_required=prog.total_credits_required,
-                                    min_credits_per_semester=prog.min_credits_per_semester,
-                                    max_credits_per_semester=prog.max_credits_per_semester,
-                                    semesters_count=prog.semesters_count,
-                                )
-                            )
-                except (OSError, json.JSONDecodeError, ValueError) as e:
-                    logger.warning(f"Failed to parse program file {path}: {e}")
-
-    return summaries
+def list_programs(db: DbSession, response: Response) -> list[DegreeProgramSummary]:
+    """Retrieve all degree program summaries."""
+    response.headers["Cache-Control"] = NO_STORE
+    return program_service.list_program_summaries(db)
 
 
 @router.get(
     "/{program_id}",
     response_model=DegreeProgram,
     summary="Get Degree Program by ID",
-    description="Retrieve the complete 8-semester curriculum dependency graph for a specific program.",
+    description=(
+        "The complete curriculum for one program, including credit baskets, as stored in the database. "
+        "Falls back to the bundled catalog when the database does not hold the program or cannot be reached."
+    ),
 )
-def get_program(program_id: str) -> DegreeProgram:
-    """Retrieve full curriculum graph by program ID."""
-    program = load_program_by_id(program_id)
+def get_program(program_id: str, db: DbSession, response: Response) -> DegreeProgram:
+    """Retrieve the full curriculum graph by program ID."""
+    program, source = program_service.read_program_with_source(db, program_id)
+    response.headers["Cache-Control"] = NO_STORE
+    response.headers[CATALOG_SOURCE_HEADER] = source
     if not program:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

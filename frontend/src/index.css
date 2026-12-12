@@ -17,6 +17,13 @@
   --color-danger: #B91C1C;
   --color-danger-soft: #FEE2E2;
 
+  /* Course type hues for the map. Text on surface: 4.9:1 or better (dark theme 9.6:1 or better). */
+  --color-type-core: #1D4ED8;
+  --color-type-technical: #7E22CE;
+  --color-type-general: #A16207;
+  --color-type-capstone: #BE185D;
+  --color-type-lab: #475569;
+
   --font-display: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
 }
@@ -111,6 +118,11 @@ body {
   --color-warning-soft: #451A03;
   --color-danger: #F87171;
   --color-danger-soft: #450A0A;
+  --color-type-core: #93C5FD;
+  --color-type-technical: #D8B4FE;
+  --color-type-general: #FDE047;
+  --color-type-capstone: #F9A8D4;
+  --color-type-lab: #CBD5E1;
   --dept-accent-strong: #5EEAD4;
   --dept-accent-soft: #134E4A;
 }

@@ -4,6 +4,8 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { MIS_UPLOADS_HASH, misReviewHash } from '@/core/hashRoute';
+import { useProgramCatalogStore } from '@/core/programCatalog';
+import { getProgram } from '@/data/mockCourses';
 import { jsonResponse, tokenResponse } from '@/features/admin/__tests__/authFixtures';
 import { useAuthStore } from '@/features/admin/store/authStore';
 import { POLL_INTERVAL_MS } from '@/features/mis/hooks/useExtractionJobPolling';
@@ -74,6 +76,7 @@ describe('ExtractionReviewPage (CF-215)', () => {
         localStorage.clear();
         useAuthStore.setState({ token: 'token-1', expiresAt: Date.now() + 3_600_000, user: tokenResponse().user });
         useUploadQueueStore.setState({ entries: [] });
+        useProgramCatalogStore.setState({ livePrograms: {} });
         document.body.innerHTML = '';
         container = document.createElement('div');
         document.body.appendChild(container);
@@ -346,5 +349,28 @@ describe('ExtractionReviewPage (CF-215)', () => {
 
         act(() => root.render(<ExtractionReviewPage jobId="job-2" />));
         expect(revokeObjectURL).toHaveBeenCalledWith('blob:syllabus-1');
+    });
+    it.each([
+        ['computer-eng', 'CE', 'EC9901'],
+        ['electrical-eng', 'EE', 'EE9901'],
+    ] as const)('checks a %s review against the live catalog, which knows courses added since the bundle', async (programId, program, code) => {
+        const bundled = getProgram(programId);
+        const liveOnly = { ...bundled.courses[0], id: code, code, title: 'Added in the portal' };
+        serve({
+            [`GET ${JOB_URL}`]: () => jsonResponse({ success: true, data: readyJob(program, { extractedData: extractedCourse(program, { code }) }) }),
+            [`GET /api/programs/${programId}`]: () => jsonResponse({ ...bundled, baskets: [], courses: [...bundled.courses, liveOnly] }),
+        });
+        await open();
+        expect(page()).not.toContain(`${code} is already in`);
+
+        const programSelect = query<HTMLSelectElement>('#review-programId');
+        act(() => {
+            Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(programSelect, programId);
+            programSelect?.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        await flush();
+        await flush();
+
+        expect(page()).toContain(`${code} is already in ${bundled.name}. Committing replaces its details.`);
     });
 });

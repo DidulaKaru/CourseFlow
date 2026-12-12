@@ -1,19 +1,14 @@
 import { useMemo } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { CalendarCheck, ChevronRight, CircleAlert, CircleCheck, Lock, Plus, TriangleAlert } from 'lucide-react';
+import { COURSE_TYPE_LABELS, isElective } from '@/core/courseTypes';
 import { usePlannerStore, calculateSemesterCredits } from '@/core/store';
-import { getProgram } from '@/data/mockCourses';
+import { useProgram } from '@/core/programCatalog';
 import { useProgramCourses } from '@/features/admin/store/catalogEditsStore';
 import { getCourseState, getSemesterLoad, lockedLabel } from '@/features/common/courseStatus';
 import type { CourseState, SemesterLoad } from '@/features/common/courseStatus';
-import type { Course, CourseType } from '@/types/curriculum';
+import type { Course } from '@/types/curriculum';
 
-const TYPE_LABELS: Record<CourseType, string> = {
-    CORE: 'Core',
-    ELECTIVE: 'Elective',
-    CAPSTONE: 'Capstone',
-    LAB: 'Lab',
-};
 
 const CARD_STYLES: Record<CourseState['kind'], string> = {
     planned: 'border-accent bg-accent-soft/40',
@@ -55,7 +50,7 @@ interface CourseCardProps {
 
 function CourseCard({ course, state, isSelected, onOpen, onToggleElective }: CourseCardProps) {
     const label = stateLabel(state);
-    const typeLabel = TYPE_LABELS[course.type] ?? TYPE_LABELS.CORE;
+    const typeLabel = COURSE_TYPE_LABELS[course.type] ?? COURSE_TYPE_LABELS.CORE;
 
     return (
         <div
@@ -90,7 +85,7 @@ function CourseCard({ course, state, isSelected, onOpen, onToggleElective }: Cou
                     </span>
                 )}
 
-                {course.type === 'ELECTIVE' ? (
+                {isElective(course) ? (
                     <button
                         type="button"
                         onClick={(e) => {
@@ -133,7 +128,7 @@ export function SemesterFeed() {
     const openCourseDrawer = usePlannerStore((state) => state.openCourseDrawer);
 
     const activeCourses = useProgramCourses(activeProgramId);
-    const program = getProgram(activeProgramId);
+    const program = useProgram(activeProgramId);
     const semesterIndexes = useMemo(
         () => Array.from({ length: program.semestersCount }, (_, i) => i + 1),
         [program.semestersCount]

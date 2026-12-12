@@ -110,7 +110,7 @@ describe('SwimlaneHeaders Integration & Real-Time Elective Updates (CF-113)', ()
             durationSemesters: 1,
             recommendedSemester: 1,
             creditDistribution: [{ semesterIndex: 1, creditsAllocated: 3 }],
-            type: 'ELECTIVE',
+            type: 'TECHNICAL_ELECTIVE',
             prerequisiteRule: null,
             corequisites: [],
             offeredSemesters: ['FALL'],

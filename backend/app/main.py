@@ -27,6 +27,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # The planner is served from another origin and reads this to tell live data from the fallback.
+    expose_headers=["X-Catalog-Source"],
 )
 
 

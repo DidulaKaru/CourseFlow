@@ -1,6 +1,8 @@
 import { ArrowLeft, Lock } from 'lucide-react';
 import { ADMIN_HASH, useHashRoute } from '@/core/hashRoute';
 import type { AdminRoute } from '@/core/hashRoute';
+import { AccountsPage } from '@/features/admin/portal/AccountsPage';
+import { BasketsPage } from '@/features/admin/portal/BasketsPage';
 import { CoursesPage } from '@/features/admin/portal/CoursesPage';
 import { OverviewPage } from '@/features/admin/portal/OverviewPage';
 import { PortalShell } from '@/features/admin/portal/PortalShell';
@@ -37,6 +39,10 @@ function PortalPageContent({ route }: { route: AdminRoute }) {
             return <OverviewPage />;
         case 'admin-courses':
             return <CoursesPage />;
+        case 'admin-baskets':
+            return <BasketsPage />;
+        case 'admin-accounts':
+            return <AccountsPage />;
         case 'mis-uploads':
             return <MisIngestionPage />;
         case 'mis-review':
@@ -48,6 +54,14 @@ const NOT_PERMITTED_COPY: Record<Exclude<PortalPage, 'admin-overview'>, { title:
     'admin-courses': {
         title: 'Only administrators can edit courses',
         body: 'Your account can upload syllabi and review what was extracted. If a course needs a change, ask a curriculum administrator.',
+    },
+    'admin-baskets': {
+        title: 'Only administrators can manage credit baskets',
+        body: 'You can still set whether a course is core, a general elective or a technical elective while reviewing its syllabus.',
+    },
+    'admin-accounts': {
+        title: 'Only administrators can manage staff accounts',
+        body: 'Ask a curriculum administrator if a colleague needs an account or a password reset.',
     },
     'mis-uploads': {
         title: "Your account can't upload syllabi",

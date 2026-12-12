@@ -8,7 +8,7 @@ The models the language model answers with carry no string or list length limits
 and compiles large ones into a schema it may reject. ``services/extractor.py`` trims values to the admin limits instead.
 """
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from app.schemas.curriculum import (
     MAX_COURSE_CREDITS,
@@ -36,6 +36,12 @@ class ExtractedCourseMetadata(CamelModel):
     corequisites: list[str] = Field(default_factory=list)
     syllabus_objectives: list[str] = Field(default_factory=list)
     prerequisite_text: str | None = Field(default=None, description="Prerequisite wording copied from the document")
+
+    @field_validator("course_type", mode="before")
+    @classmethod
+    def drop_legacy_elective(cls, value: object) -> object:
+        """Jobs extracted before the GE / TE split stored ELECTIVE; the reviewer now chooses which kind."""
+        return None if value == "ELECTIVE" else value
 
 
 class StatedContactHours(CamelModel):

@@ -21,6 +21,12 @@ engine_kwargs: dict = {
     "future": True,
 }
 
+# Student program reads fall back to the bundled catalog when PostgreSQL is unreachable (ADR-003),
+# so a connection attempt must fail fast instead of holding the request for the OS TCP timeout.
+DB_CONNECT_TIMEOUT_SECONDS = 5
+if settings.DATABASE_URL.startswith("postgresql"):
+    engine_kwargs["connect_args"] = {"connect_timeout": DB_CONNECT_TIMEOUT_SECONDS}
+
 if is_serverless:
     engine_kwargs["poolclass"] = NullPool
 else:

@@ -519,7 +519,8 @@ def stage_reviewed_course(db: Session, payload: CourseCreate, rule: Prerequisite
         course = _stage_new_course(db, program, payload)
     elif program not in course.programs:
         raise CourseConflictError(
-            f"Course '{payload.code}' already exists outside degree program '{payload.program_id}'."
+            f"Course '{payload.code}' already exists outside degree program '{payload.program_id}'. "
+            "Add it to this program on the Courses page first, then commit to update it."
         )
     else:
         _apply_update(db, course, _editable_values(payload), _provided_distribution(payload))

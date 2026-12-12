@@ -1,7 +1,8 @@
 import { memo, useState, useEffect, useMemo, useRef } from 'react';
-import { CircleCheck, EllipsisVertical, GraduationCap, List, Network, Search } from 'lucide-react';
+import { ChevronDown, CircleCheck, EllipsisVertical, GraduationCap, List, Network, Search } from 'lucide-react';
 import { usePlannerStore, calculateGraduationProgress } from '@/core/store';
-import { getProgram } from '@/data/mockCourses';
+import type { BasketProgress } from '@/core/store';
+import { useProgram } from '@/core/programCatalog';
 import { AdminAccessControl } from '@/features/admin/components/AdminAccessControl';
 import { ThemeToggle } from '@/features/common/ThemeToggle';
 import { ExportPdfButton } from '@/features/planner/components/ExportPdfButton';
@@ -10,6 +11,7 @@ import { useMediaQuery } from '@/features/common/useMediaQuery';
 import type { Course, DegreeProgram } from '@/types/curriculum';
 import { DegreeSelector } from './DegreeSelector';
 import { PlanSelector } from './PlanSelector';
+import { BasketRequirementsPanel } from './BasketRequirements';
 import { CourseSearchModal } from './CourseSearchModal';
 
 export interface TopNavProps {
@@ -29,19 +31,37 @@ interface CreditProgressProps {
     plannedCredits: number;
     targetCredits: number;
     isEligible: boolean;
+    baskets: readonly BasketProgress[];
     testId: string;
     className?: string;
 }
 
-function CreditProgress({ plannedCredits, targetCredits, isEligible, testId, className = '' }: CreditProgressProps) {
+function CreditProgress({ plannedCredits, targetCredits, isEligible, baskets, testId, className = '' }: CreditProgressProps) {
+    const [isOpen, setIsOpen] = useState(false);
+    const containerRef = useRef<HTMLDivElement>(null);
     const fraction = Math.min(1, Math.max(0, plannedCredits / targetCredits));
     const remaining = Math.max(0, targetCredits - plannedCredits);
+    const basketsShort = baskets.filter((basket) => !basket.isSatisfied).length;
+    const panelId = `${testId}-baskets`;
 
-    return (
-        <div
-            className={`flex min-w-0 flex-col gap-1.5 ${isEligible ? 'text-success' : 'text-ink'} ${className}`}
-            data-testid={testId}
-        >
+    useEffect(() => {
+        if (!isOpen) return;
+        const closeOnOutsidePointer = (event: PointerEvent) => {
+            if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false);
+        };
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setIsOpen(false);
+        };
+        document.addEventListener('pointerdown', closeOnOutsidePointer);
+        document.addEventListener('keydown', closeOnEscape);
+        return () => {
+            document.removeEventListener('pointerdown', closeOnOutsidePointer);
+            document.removeEventListener('keydown', closeOnEscape);
+        };
+    }, [isOpen]);
+
+    const meter = (
+        <>
             <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm tabular-nums">
                 <span>
                     <span className="font-semibold">{plannedCredits}</span>
@@ -52,8 +72,12 @@ function CreditProgress({ plannedCredits, targetCredits, isEligible, testId, cla
                         <CircleCheck className="h-4 w-4" aria-hidden="true" />
                         Fully planned
                     </span>
-                ) : (
+                ) : remaining > 0 ? (
                     <span className="hidden text-ink-muted sm:inline">{remaining} to go</span>
+                ) : (
+                    <span className="text-ink-muted">
+                        {basketsShort} {basketsShort === 1 ? 'basket' : 'baskets'} to go
+                    </span>
                 )}
             </div>
             <div
@@ -70,6 +94,35 @@ function CreditProgress({ plannedCredits, targetCredits, isEligible, testId, cla
                     style={{ transform: `scaleX(${fraction})` }}
                 />
             </div>
+        </>
+    );
+
+    const tone = isEligible ? 'text-success' : 'text-ink';
+    if (baskets.length === 0) {
+        return (
+            <div className={`flex min-w-0 flex-col gap-1.5 ${tone} ${className}`} data-testid={testId}>
+                {meter}
+            </div>
+        );
+    }
+
+    return (
+        <div ref={containerRef} className={`relative min-w-0 ${className}`} data-testid={testId}>
+            <button
+                type="button"
+                onClick={() => setIsOpen((open) => !open)}
+                aria-expanded={isOpen}
+                aria-controls={panelId}
+                title="Show credit basket requirements"
+                className={`flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl px-2 text-left hover:bg-surface-muted ${FOCUS_RING} ${tone}`}
+            >
+                <span className="flex min-w-0 flex-1 flex-col gap-1.5">{meter}</span>
+                <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-ink-muted transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                />
+            </button>
+            {isOpen && <BasketRequirementsPanel id={panelId} baskets={baskets} />}
         </div>
     );
 }
@@ -196,6 +249,9 @@ export const TopNav = memo(function TopNav({
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     // Phones get one compact row plus an overflow menu; each control still renders only once.
     const isCompact = useMediaQuery('(max-width: 639.98px)');
+    // Below lg the top row has no room for the plan switcher beside the actions, so it joins the credit row.
+    const isNarrow = useMediaQuery('(max-width: 1023.98px)');
+    const isPlanInSecondRow = isCompact || isNarrow;
 
     // Global keyboard shortcut: Cmd+K / Ctrl+K or '/' to toggle search dialog
     useEffect(() => {
@@ -217,14 +273,15 @@ export const TopNav = memo(function TopNav({
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, []);
 
-    const currentProgram = program ?? getProgram(activeProgramId);
+    const liveProgram = useProgram(activeProgramId);
+    const currentProgram = program ?? liveProgram;
     const programCourses = useProgramCourses(activeProgramId);
     const activeCourses = courses ?? programCourses;
     const targetCredits = totalCreditsRequired ?? currentProgram.totalCreditsRequired ?? 150;
 
     const progress = useMemo(() => {
-        return calculateGraduationProgress(activeCourses, selectedElectiveIds, targetCredits);
-    }, [activeCourses, selectedElectiveIds, targetCredits]);
+        return calculateGraduationProgress(activeCourses, selectedElectiveIds, targetCredits, currentProgram.baskets);
+    }, [activeCourses, selectedElectiveIds, targetCredits, currentProgram.baskets]);
 
     return (
         <>
@@ -242,7 +299,7 @@ export const TopNav = memo(function TopNav({
                         </div>
 
                         <DegreeSelector />
-                        {!isCompact && <PlanSelector />}
+                        {!isPlanInSecondRow && <PlanSelector />}
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1 sm:gap-2">
@@ -251,6 +308,7 @@ export const TopNav = memo(function TopNav({
                                 plannedCredits={progress.plannedCredits}
                                 targetCredits={targetCredits}
                                 isEligible={progress.isEligible}
+                                baskets={progress.baskets}
                                 testId="graduation-credit-counter"
                                 className="w-full"
                             />
@@ -284,11 +342,12 @@ export const TopNav = memo(function TopNav({
                 </div>
 
                 <div className="flex items-center gap-3 border-t border-line px-3 py-2 sm:px-6 xl:hidden">
-                    {isCompact && <PlanSelector />}
+                    {isPlanInSecondRow && <PlanSelector />}
                     <CreditProgress
                         plannedCredits={progress.plannedCredits}
                         targetCredits={targetCredits}
                         isEligible={progress.isEligible}
+                        baskets={progress.baskets}
                         testId="graduation-credit-counter-mobile"
                         className="flex-1 sm:max-w-md"
                     />

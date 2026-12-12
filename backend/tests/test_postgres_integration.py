@@ -9,6 +9,7 @@ server (the CI ``postgres`` job sets it), e.g.::
 """
 
 import os
+import re
 import subprocess
 import sys
 import uuid
@@ -122,7 +123,9 @@ def test_every_revision_downgrades_to_empty_and_upgrades_again(database_url: str
         engine.dispose()
 
     alembic(database_url, "upgrade", "head")
-    assert "0004_extraction_job_document" in alembic(database_url, "current")
+    head = re.search(r"^(\w+) \(head\)", alembic(database_url, "heads"), re.MULTILINE)
+    assert head, "alembic reported no head"
+    assert f"{head.group(1)} (head)" in alembic(database_url, "current")
 
 
 # ==========================================
@@ -172,7 +175,7 @@ def test_extraction_commit_writes_the_course_and_links_the_job(db: Session):
             "description": "Design and test switching converters.",
             "totalCredits": 3,
             "recommendedSemester": 8,
-            "type": "ELECTIVE",
+            "type": "TECHNICAL_ELECTIVE",
             "offeredSemesters": ["FALL"],
             "contactHours": {"lecture": 28, "lab": 14, "tutorial": 0},
             "prerequisiteRule": rule,

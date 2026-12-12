@@ -59,4 +59,19 @@ describe.each(['computer-eng', 'electrical-eng'])('CurriculumCanvas hover (%s)',
         act(() => courseNodes()[0].click());
         expect(dimmedNodes().length).toBeGreaterThan(0);
     });
+
+    // Regression: nodes were draggable, so a touch scroll that started on a course moved it across the map.
+    it('keeps every course and semester header fixed so a drag pans the map instead', () => {
+        renderCanvas();
+        const allNodes = document.querySelectorAll('.react-flow__node');
+        expect(allNodes.length).toBeGreaterThan(1);
+        expect(document.querySelectorAll('.react-flow__node.draggable')).toHaveLength(0);
+    });
+
+    it('has no fit-width or semester jump buttons over the map', () => {
+        renderCanvas();
+        const labels = [...document.querySelectorAll('button')].map((b) => b.textContent?.trim());
+        expect(labels).not.toContain('Fit width');
+        expect(document.querySelector('[aria-label^="Jump to Semester"]')).toBeNull();
+    });
 });

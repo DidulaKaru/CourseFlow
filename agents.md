@@ -73,7 +73,7 @@ In unconstrained graph viewports, scrolling up with a mouse wheel or trackpad pa
 
 6. **Responsive Scaling & Jump Offsets:**
    - On mobile viewports ($< 640\text{px}$), camera zoom scales dynamically ($\sim 0.22 - 0.28$, floor $0.15$) with tight horizontal margins ($16\text{px}$) via `getResponsiveViewport(window.innerWidth)`.
-   - `handleJumpToSemester` must include the responsive header offset ($85\text{px}$ at $1280\text{px}$ and wider, $95\text{px}$ from $640\text{px}$, $110\text{px}$ on phones) so jumped semester headers are never hidden behind floating navigation bars.
+   - Course and header nodes are never draggable (`nodesDraggable={false}`), so a touch scroll that starts on a course pans the map instead of moving the node. The map has no jump-to-semester bar; the semester list view has its own.
 
 ---
 

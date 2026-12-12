@@ -4,6 +4,8 @@ import type { NodeProps } from '@xyflow/react';
 import { CalendarCheck, Lock, Plus } from 'lucide-react';
 
 import { evaluatePlannedPrerequisite } from '@/core/algorithms/ast_evaluator';
+import { COURSE_TYPE_LABELS, COURSE_TYPE_SHORT_LABELS, isElective } from '@/core/courseTypes';
+import { DEFAULT_LAYOUT_CONFIG } from '@/core/layout';
 import type { CourseLayoutNode } from '@/core/layout';
 import { usePlannerStore } from '@/core/store';
 import { EditCourseButton } from '@/features/admin/components/EditCourseButton';
@@ -16,17 +18,20 @@ export interface ExtendedCourseNodeData {
     highlightStatus?: NodeHighlightStatus;
 }
 
-const TYPE_LABELS: Record<CourseType, string> = {
-    CORE: 'Core',
-    ELECTIVE: 'Elective',
-    CAPSTONE: 'Capstone',
-    LAB: 'Lab',
-};
 
 type CourseNodeState =
     | { kind: 'available' }
     | { kind: 'planned' }
     | { kind: 'locked'; label: string };
+
+// One hue per type on the stripe and the tag (the minimap uses the same tokens).
+const TYPE_HUES: Record<CourseType, { text: string; stripe: string }> = {
+    CORE: { text: 'text-type-core', stripe: 'bg-type-core' },
+    TECHNICAL_ELECTIVE: { text: 'text-type-technical', stripe: 'bg-type-technical' },
+    GENERAL_ELECTIVE: { text: 'text-type-general', stripe: 'bg-type-general' },
+    CAPSTONE: { text: 'text-type-capstone', stripe: 'bg-type-capstone' },
+    LAB: { text: 'text-type-lab', stripe: 'bg-type-lab' },
+};
 
 const STATE_CARD_STYLES: Record<CourseNodeState['kind'], string> = {
     available: 'bg-surface border-line',
@@ -44,7 +49,7 @@ const HIGHLIGHT_CARD_STYLES: Record<NodeHighlightStatus, string> = {
 };
 
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
-const CHIP = 'inline-flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium';
+const CHIP = 'inline-flex h-6 min-w-0 items-center gap-1 rounded-full border px-2 text-xs font-medium';
 const HIDDEN_HANDLE = '!h-1.5 !w-1.5 !min-h-0 !min-w-0 !border-0 !bg-transparent hover:!shadow-none';
 const VISIBLE_HANDLE = '!h-2 !w-2 !min-h-0 !min-w-0 !rounded-full !border-0 !bg-line-strong hover:!shadow-none';
 
@@ -66,8 +71,9 @@ function getLockedLabel(
 }
 
 /**
- * Course card on the prerequisite graph. The 240×110 box is fixed by the layout grid, so the
- * content is sized to fit: code · credits, a two-line title, then the type and state row.
+ * Course card on the prerequisite graph. The box is fixed by the layout grid, so the content is sized
+ * to fit: a two-line title, then the type, credits and state row. The code stays in the accessible
+ * name and the tooltip.
  */
 export const CourseNode = memo(function CourseNode({
     data,
@@ -88,17 +94,19 @@ export const CourseNode = memo(function CourseNode({
         return evaluatePlannedPrerequisite(course, activeCourses, selectedElectiveIds);
     }, [course, activeCourses, selectedElectiveIds]);
 
-    const isElective = course.type === 'ELECTIVE';
+    const isCourseElective = isElective(course);
     const nodeState: CourseNodeState = !prereqEval.isSatisfied
         ? {
               kind: 'locked',
               label: getLockedLabel(prereqEval.missingCourseIds, prereqEval.creditDeficit, activeCourses),
           }
-        : isElective && isSelectedElective
+        : isCourseElective && isSelectedElective
         ? { kind: 'planned' }
         : { kind: 'available' };
 
-    const typeLabel = TYPE_LABELS[course.type] ?? TYPE_LABELS.CORE;
+    const typeLabel = COURSE_TYPE_LABELS[course.type] ?? COURSE_TYPE_LABELS.CORE;
+    const typeTag = COURSE_TYPE_SHORT_LABELS[course.type] ?? COURSE_TYPE_SHORT_LABELS.CORE;
+    const typeHue = TYPE_HUES[course.type] ?? TYPE_HUES.CORE;
     const stateLabel =
         nodeState.kind === 'locked' ? nodeState.label : nodeState.kind === 'planned' ? 'Planned' : null;
     const focusStatus: NodeHighlightStatus = selected && highlightStatus === 'normal' ? 'active' : highlightStatus;
@@ -117,10 +125,10 @@ export const CourseNode = memo(function CourseNode({
                     openCourseDrawer(course);
                 }
             }}
-            className={`relative flex cursor-pointer select-none flex-col justify-between rounded-2xl border p-3 font-sans shadow-sm transition-[opacity,border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none hover:shadow-md ${FOCUS_RING} ${STATE_CARD_STYLES[nodeState.kind]} ${HIGHLIGHT_CARD_STYLES[focusStatus]}`}
+            className={`relative flex cursor-pointer select-none flex-col justify-between gap-1 rounded-2xl border py-2 pr-3 pl-4 font-sans shadow-sm transition-[opacity,border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none hover:shadow-md ${FOCUS_RING} ${STATE_CARD_STYLES[nodeState.kind]} ${HIGHLIGHT_CARD_STYLES[focusStatus]}`}
             style={{
                 width: spanWidth ?? 240,
-                height: 110,
+                height: DEFAULT_LAYOUT_CONFIG.nodeHeight,
             }}
             title={`${course.code}: ${course.title} — ${course.description || prereqEval.summary}`}
         >
@@ -129,13 +137,11 @@ export const CourseNode = memo(function CourseNode({
 
             <EditCourseButton course={course} placement="node" />
 
-            <div className="flex items-baseline justify-between gap-2 text-sm leading-5">
-                <span className="font-medium tabular-nums tracking-wide text-ink">{course.code}</span>
-                <span className="shrink-0 tabular-nums text-ink-muted">
-                    {course.totalCredits} cr
-                    {isMultiSemester && ` · ${durationSemesters} semesters`}
-                </span>
-            </div>
+            <span
+                className={`absolute top-3 bottom-3 left-1.5 w-1 rounded-full ${typeHue.stripe}`}
+                aria-hidden="true"
+                data-testid="course-type-stripe"
+            />
 
             <p
                 className={`line-clamp-2 text-sm font-semibold leading-snug ${
@@ -145,8 +151,18 @@ export const CourseNode = memo(function CourseNode({
                 {course.title}
             </p>
 
-            <div className="flex items-center justify-between gap-2">
-                {nodeState.kind === 'locked' ? (
+            <div className="flex min-w-0 items-center gap-2">
+                <span className="flex min-w-0 flex-1 items-baseline gap-1.5 text-xs leading-6">
+                    <span className={`shrink-0 font-semibold ${typeHue.text}`} title={typeLabel}>
+                        {typeTag}
+                    </span>
+                    <span className="truncate tabular-nums text-ink-muted">
+                        {course.totalCredits} cr
+                        {isMultiSemester && ` · ${durationSemesters} semesters`}
+                    </span>
+                </span>
+
+                {nodeState.kind === 'locked' && (
                     <span
                         className={`${CHIP} border-line bg-surface text-ink-muted`}
                         title={prereqEval.summary}
@@ -155,11 +171,9 @@ export const CourseNode = memo(function CourseNode({
                         <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span className="truncate">{nodeState.label}</span>
                     </span>
-                ) : (
-                    <span className="text-xs font-medium text-ink-subtle">{typeLabel}</span>
                 )}
 
-                {isElective && (
+                {isCourseElective && (
                     <button
                         type="button"
                         onClick={(e) => {
@@ -169,7 +183,7 @@ export const CourseNode = memo(function CourseNode({
                         className={`${CHIP} shrink-0 cursor-pointer transition-colors duration-150 ease-out motion-reduce:transition-none ${FOCUS_RING} ${
                             isSelectedElective
                                 ? 'border-accent bg-accent-soft text-accent-strong'
-                                : 'border-line bg-surface text-ink-muted hover:bg-surface-muted hover:text-ink'
+                                : 'w-6 justify-center border-line bg-surface px-0 text-ink-muted hover:bg-surface-muted hover:text-ink'
                         }`}
                         title={isSelectedElective ? 'Remove elective from plan' : 'Add elective to plan'}
                         aria-pressed={isSelectedElective}
@@ -182,7 +196,7 @@ export const CourseNode = memo(function CourseNode({
                         ) : (
                             <>
                                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Add to plan</span>
+                                <span className="sr-only">Add to plan</span>
                             </>
                         )}
                     </button>

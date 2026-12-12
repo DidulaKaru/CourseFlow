@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useHashRoute } from '@/core/hashRoute';
 import { usePlannerStore } from '@/core/store';
-import { getProgram } from '@/data/mockCourses';
+import { useProgram, useProgramCatalogStore } from '@/core/programCatalog';
 import { CourseEditorModal } from '@/features/admin/components/CourseEditorModal';
 import { PrerequisiteEditorModal } from '@/features/admin/components/PrerequisiteEditorModal';
 import { useAdminSessionLifecycle } from '@/features/admin/hooks/useAdminSessionLifecycle';
@@ -17,11 +17,26 @@ export default function App() {
     const activeProgramId = usePlannerStore((state) => state.activeProgramId);
     const mobileViewMode = usePlannerStore((state) => state.mobileViewMode);
     const setMobileViewMode = usePlannerStore((state) => state.setMobileViewMode);
-    const activeProgram = getProgram(activeProgramId);
+    const activeProgram = useProgram(activeProgramId);
+    const loadProgram = useProgramCatalogStore((state) => state.loadProgram);
     const activeCourses = useProgramCourses(activeProgramId);
     const route = useHashRoute();
     // Runs on every screen so a faculty session refreshes and expires on time wherever the user is.
     useAdminSessionLifecycle();
+
+    // Fetch again whenever the student returns to the tab or reconnects, so staff edits show up without a reload.
+    useEffect(() => {
+        const refresh = () => {
+            if (document.visibilityState === 'visible') void loadProgram(activeProgramId);
+        };
+        refresh();
+        document.addEventListener('visibilitychange', refresh);
+        window.addEventListener('online', refresh);
+        return () => {
+            document.removeEventListener('visibilitychange', refresh);
+            window.removeEventListener('online', refresh);
+        };
+    }, [activeProgramId, loadProgram]);
 
     // The department accent tokens in index.css switch on this attribute (ce teal, ee orange).
     useEffect(() => {

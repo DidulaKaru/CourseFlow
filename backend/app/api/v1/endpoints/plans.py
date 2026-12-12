@@ -2,17 +2,37 @@
 
 from fastapi import APIRouter, HTTPException, status
 
-from app.api.v1.endpoints.programs import load_program_by_id
+from app.api.deps import DbSession
 from app.core.ast_evaluator import evaluate_prerequisite_with_diagnostics
-from app.schemas.curriculum import Course, CourseType
+from app.schemas.curriculum import Course, DegreeProgram, is_elective
 from app.schemas.plans import (
+    BasketValidationDetail,
     PlanValidationRequest,
     PlanValidationResponse,
     PrerequisiteValidationDetail,
     SemesterValidationDetail,
 )
+from app.services import program_service
 
 router = APIRouter()
+
+
+def basket_progress(program: DegreeProgram, planned_course_ids: set[str]) -> list[BasketValidationDetail]:
+    """Planned credits toward each basket; only courses the program holds count."""
+    credits_by_id = {course.id: course.total_credits for course in program.courses}
+    details: list[BasketValidationDetail] = []
+    for basket in program.baskets:
+        planned = sum(credits_by_id.get(course_id, 0) for course_id in basket.course_ids if course_id in planned_course_ids)
+        details.append(
+            BasketValidationDetail(
+                basket_id=basket.id,
+                name=basket.name,
+                required_credits=basket.required_credits,
+                planned_credits=planned,
+                is_satisfied=planned >= basket.required_credits,
+            )
+        )
+    return details
 
 
 @router.post(
@@ -21,9 +41,9 @@ router = APIRouter()
     summary="Validate Study Plan Constraints",
     description="Validates per-semester credit minimums (>= 18 credits), term caps, and prerequisite AST satisfiability.",
 )
-def validate_plan(request: PlanValidationRequest) -> PlanValidationResponse:
+def validate_plan(request: PlanValidationRequest, db: DbSession) -> PlanValidationResponse:
     """Validate a student's study plan against the active curriculum rules."""
-    program = load_program_by_id(request.program_id)
+    program = program_service.read_program(db, request.program_id)
     if not program:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -36,7 +56,7 @@ def validate_plan(request: PlanValidationRequest) -> PlanValidationResponse:
     # 1. Identify all planned courses
     planned_courses: list[Course] = []
     for course in program.courses:
-        if course.type == CourseType.ELECTIVE:
+        if is_elective(course.type):
             if course.id in selected_electives_set:
                 planned_courses.append(course)
         else:
@@ -152,13 +172,20 @@ def validate_plan(request: PlanValidationRequest) -> PlanValidationResponse:
     total_earned = sum(
         c.total_credits for c in program.courses if c.id in completed_courses_set
     )
-    is_grad_eligible = total_planned >= program.total_credits_required
+    baskets = basket_progress(program, {course.id for course in planned_courses})
+    meets_total = total_planned >= program.total_credits_required
+    is_grad_eligible = meets_total and all(basket.is_satisfied for basket in baskets)
 
-    if not is_grad_eligible:
+    if not meets_total:
         warnings.append(
             f"Planned credits ({total_planned} cr) fall short of the "
             f"{program.total_credits_required} credits graduation requirement."
         )
+    for basket in baskets:
+        if not basket.is_satisfied:
+            warnings.append(
+                f"{basket.name}: {basket.planned_credits} of {basket.required_credits} required credits planned."
+            )
 
     return PlanValidationResponse(
         is_valid=overall_valid,
@@ -166,6 +193,7 @@ def validate_plan(request: PlanValidationRequest) -> PlanValidationResponse:
         total_earned_credits=total_earned,
         total_credits_required=program.total_credits_required,
         is_graduation_eligible=is_grad_eligible,
+        baskets=baskets,
         semesters=semester_details,
         prerequisite_validations=prereq_details,
         errors=errors,

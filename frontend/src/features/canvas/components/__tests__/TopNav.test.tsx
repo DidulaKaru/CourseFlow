@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { isElective } from '@/core/courseTypes';
 import { usePlannerStore } from '@/core/store';
 import { getProgram, getProgramCourses, mockComputerEngineeringProgram, mockCourses } from '@/data/mockCourses';
 import { TopNav } from '../TopNav';
@@ -104,7 +105,7 @@ describe('TopNav Component (CF-115)', () => {
 
         // Select all electives so planned credits reach 150
         const allElectiveIds = mockCourses
-            .filter((c) => c.type === 'ELECTIVE')
+            .filter(isElective)
             .map((c) => c.id);
 
         usePlannerStore.setState({ selectedElectiveIds: allElectiveIds });
@@ -297,6 +298,36 @@ describe('TopNav Component (CF-115)', () => {
             cleanup();
         });
     });
+
+    // Regression: from 640px to about 850px the plan switcher ran under the search button in the top row.
+    it.each(['computer-eng', 'electrical-eng'])(
+        'moves the plan switcher to the credit row on tablets so it cannot cover the actions (%s)',
+        (programId) => {
+            vi.stubGlobal('matchMedia', (query: string) => ({
+                matches: query.includes('max-width: 1023.98px'),
+                media: query,
+                addEventListener: () => {},
+                removeEventListener: () => {},
+            }));
+            usePlannerStore.setState({ activeProgramId: programId });
+            const container = document.createElement('div');
+            document.body.appendChild(container);
+            const root = createRoot(container);
+            act(() => root.render(<TopNav />));
+
+            const leading = container.querySelector('[data-testid="top-nav-leading"]');
+            expect(leading?.querySelector('[data-testid="plan-selector"]')).toBeNull();
+            const secondRow = container.querySelector('[data-testid="graduation-credit-counter-mobile"]')?.parentElement;
+            expect(secondRow?.querySelector('[data-testid="plan-selector"]')).not.toBeNull();
+            // Tablets keep the inline actions rather than the phone overflow menu
+            expect(container.querySelector('[aria-label="Prerequisite map view"]')).not.toBeNull();
+            expect(container.querySelector('[data-testid="top-nav-more-button"]')).toBeNull();
+
+            act(() => root.unmount());
+            container.remove();
+            vi.unstubAllGlobals();
+        }
+    );
 
     it('shows the list and map toggle inline on wider screens, with the active view pressed', () => {
         usePlannerStore.setState({ mobileViewMode: 'list' });

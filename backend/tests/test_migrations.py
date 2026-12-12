@@ -38,6 +38,18 @@ def test_migration_chain_has_a_single_head(tmp_path: Path):
     assert len(heads) == 1, heads
 
 
+def test_revision_ids_fit_the_postgresql_version_column():
+    """alembic_version.version_num is VARCHAR(32) on PostgreSQL; SQLite ignores the limit, so only CI's Postgres job would notice."""
+    revisions = {}
+    for path in sorted((BACKEND_DIR / "alembic" / "versions").glob("*.py")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("revision"):
+                revisions[path.name] = line.split("=", 1)[1].strip().strip("\"'")
+    assert revisions
+    too_long = {name: revision for name, revision in revisions.items() if len(revision) > 32}
+    assert too_long == {}, too_long
+
+
 def test_updated_at_migration_upgrades_and_downgrades(tmp_path: Path):
     database = tmp_path / "migrate.db"
 
@@ -126,3 +138,38 @@ def test_extraction_job_document_migration_keeps_existing_jobs(tmp_path: Path):
     assert not new_columns & extraction_job_columns(database)
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT filename FROM extraction_jobs WHERE id = 'old-job'").fetchone() == ("old.pdf",)
+
+
+def test_baskets_accounts_migration_splits_electives_and_round_trips(tmp_path: Path):
+    """0005 adds credit baskets and portal accounts and splits ELECTIVE into general (IS-coded) and technical."""
+    database = tmp_path / "baskets.db"
+    new_tables = {"credit_baskets", "basket_courses", "staff_accounts"}
+
+    alembic(database, "upgrade", "0004_extraction_job_document")
+    assert not new_tables & table_names(database)
+    with sqlite3.connect(database) as connection:
+        for code, course_type in (("IS4224", "ELECTIVE"), ("EE5211", "ELECTIVE"), ("EE1101", "CORE")):
+            connection.execute(
+                "INSERT INTO courses (id, code, title, description, total_credits, duration_semesters, "
+                "recommended_semester, type, corequisites, offered_semesters) "
+                f"VALUES ('{code}', '{code}', 'Course', '', 2, 1, 4, '{course_type}', '[]', '[]')"
+            )
+
+    alembic(database, "upgrade", "head")
+    assert new_tables <= table_names(database)
+    with sqlite3.connect(database) as connection:
+        types = dict(connection.execute("SELECT id, type FROM courses"))
+        assert types == {"IS4224": "GENERAL_ELECTIVE", "EE5211": "TECHNICAL_ELECTIVE", "EE1101": "CORE"}
+        connection.execute("INSERT INTO degree_programs (id, name, department, total_credits_required, "
+                           "min_credits_per_semester, max_credits_per_semester, semesters_count) "
+                           "VALUES ('electrical-eng', 'EE', 'EE', 150, 18, 24, 8)")
+        connection.execute("INSERT INTO credit_baskets (program_id, name, required_credits) "
+                           "VALUES ('electrical-eng', 'Management', 2)")
+        connection.execute("INSERT INTO basket_courses (basket_id, course_id) VALUES (1, 'IS4224')")
+        connection.execute("INSERT INTO staff_accounts (username, password_hash, role) VALUES ('nimal', 'x', 'ADMIN')")
+
+    alembic(database, "downgrade", "0004_extraction_job_document")
+    assert not new_tables & table_names(database)
+    with sqlite3.connect(database) as connection:
+        types = dict(connection.execute("SELECT id, type FROM courses"))
+        assert types == {"IS4224": "ELECTIVE", "EE5211": "ELECTIVE", "EE1101": "CORE"}

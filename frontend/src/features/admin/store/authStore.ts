@@ -9,6 +9,8 @@ export type AuthenticatedUser = components['schemas']['AuthenticatedUser'];
 
 export type AdminPermission =
     | 'courses:write'
+    | 'baskets:write'
+    | 'accounts:manage'
     | 'prerequisites:write'
     | 'extraction:upload'
     | 'extraction:review'

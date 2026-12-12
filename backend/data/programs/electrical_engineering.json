@@ -6,6 +6,7 @@
   "minCreditsPerSemester": 18,
   "maxCreditsPerSemester": 24,
   "semestersCount": 8,
+  "baskets": [],
   "courses": [
     {
       "id": "CE1101",
@@ -1091,7 +1092,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE3202"
@@ -1125,7 +1126,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "GENERAL_ELECTIVE",
       "prerequisiteRule": null,
       "corequisites": [],
       "offeredSemesters": [
@@ -1156,7 +1157,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "GENERAL_ELECTIVE",
       "prerequisiteRule": null,
       "corequisites": [],
       "offeredSemesters": [
@@ -1187,7 +1188,7 @@
           "creditsAllocated": 1
         }
       ],
-      "type": "ELECTIVE",
+      "type": "GENERAL_ELECTIVE",
       "prerequisiteRule": null,
       "corequisites": [],
       "offeredSemesters": [
@@ -1218,7 +1219,7 @@
           "creditsAllocated": 1
         }
       ],
-      "type": "ELECTIVE",
+      "type": "GENERAL_ELECTIVE",
       "prerequisiteRule": null,
       "corequisites": [],
       "offeredSemesters": [
@@ -1249,7 +1250,7 @@
           "creditsAllocated": 1
         }
       ],
-      "type": "ELECTIVE",
+      "type": "GENERAL_ELECTIVE",
       "prerequisiteRule": null,
       "corequisites": [],
       "offeredSemesters": [
@@ -1280,7 +1281,7 @@
           "creditsAllocated": 1
         }
       ],
-      "type": "ELECTIVE",
+      "type": "GENERAL_ELECTIVE",
       "prerequisiteRule": null,
       "corequisites": [],
       "offeredSemesters": [
@@ -1311,7 +1312,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "GENERAL_ELECTIVE",
       "prerequisiteRule": null,
       "corequisites": [],
       "offeredSemesters": [
@@ -1616,7 +1617,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE4201"
@@ -1650,7 +1651,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE4207"
@@ -1684,7 +1685,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE3205"
@@ -1718,7 +1719,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE4304"
@@ -1752,7 +1753,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE2202"
@@ -1786,7 +1787,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE3205"
@@ -1820,7 +1821,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "GENERAL_ELECTIVE",
       "prerequisiteRule": null,
       "corequisites": [],
       "offeredSemesters": [
@@ -1851,7 +1852,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "GENERAL_ELECTIVE",
       "prerequisiteRule": null,
       "corequisites": [],
       "offeredSemesters": [
@@ -1882,7 +1883,7 @@
           "creditsAllocated": 1
         }
       ],
-      "type": "ELECTIVE",
+      "type": "GENERAL_ELECTIVE",
       "prerequisiteRule": null,
       "corequisites": [],
       "offeredSemesters": [
@@ -2154,7 +2155,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE5203"
@@ -2188,7 +2189,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE3306"
@@ -2222,7 +2223,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE4202"
@@ -2256,7 +2257,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE5304"
@@ -2290,7 +2291,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE4305"
@@ -2324,7 +2325,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE5205"
@@ -2358,7 +2359,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE5201"
@@ -2392,7 +2393,7 @@
           "creditsAllocated": 1
         }
       ],
-      "type": "ELECTIVE",
+      "type": "GENERAL_ELECTIVE",
       "prerequisiteRule": null,
       "corequisites": [],
       "offeredSemesters": [
@@ -2538,7 +2539,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE6301"
@@ -2572,7 +2573,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE6203"
@@ -2606,7 +2607,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE5304"
@@ -2640,7 +2641,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE6301"
@@ -2674,7 +2675,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE6302"
@@ -2708,7 +2709,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE5201"
@@ -2742,7 +2743,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "IS6302"
@@ -2776,7 +2777,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE5304"
@@ -2810,7 +2811,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE5201"
@@ -2844,7 +2845,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": null,
       "corequisites": [],
       "offeredSemesters": [
@@ -2875,7 +2876,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "GENERAL_ELECTIVE",
       "prerequisiteRule": null,
       "corequisites": [],
       "offeredSemesters": [
@@ -2906,7 +2907,7 @@
           "creditsAllocated": 1
         }
       ],
-      "type": "ELECTIVE",
+      "type": "GENERAL_ELECTIVE",
       "prerequisiteRule": null,
       "corequisites": [],
       "offeredSemesters": [
@@ -2971,7 +2972,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EEE7214"
@@ -3005,7 +3006,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE6302"
@@ -3039,7 +3040,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EEE7202"
@@ -3073,7 +3074,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE5102"
@@ -3107,7 +3108,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE5201"
@@ -3141,7 +3142,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE5305"
@@ -3175,7 +3176,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "TECHNICAL_ELECTIVE",
       "prerequisiteRule": {
         "type": "COURSE",
         "courseId": "EE5305"
@@ -3209,7 +3210,7 @@
           "creditsAllocated": 2
         }
       ],
-      "type": "ELECTIVE",
+      "type": "GENERAL_ELECTIVE",
       "prerequisiteRule": null,
       "corequisites": [],
       "offeredSemesters": [

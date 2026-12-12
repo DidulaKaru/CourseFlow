@@ -8,6 +8,8 @@ export const ADMIN_PERMISSIONS = [
     'extraction:upload',
     'extraction:review',
     'extraction:commit',
+    'baskets:write',
+    'accounts:manage',
 ];
 
 export const REVIEWER_PERMISSIONS = ['extraction:upload', 'extraction:review', 'extraction:commit'];

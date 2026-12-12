@@ -85,6 +85,34 @@ def electrical_eng_data(curriculum_data_path: Path) -> dict:
 # ==========================================
 
 
+@pytest.fixture(scope="session")
+def _empty_database() -> Generator[sessionmaker[Session], None, None]:
+    """An empty schema: no programs (so reads use the bundled catalogs) and no portal accounts."""
+    import app.models  # noqa: F401  (registers every table on Base.metadata)
+
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(bind=engine)
+    try:
+        yield sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def no_configured_database(_empty_database: sessionmaker[Session]) -> Generator[None, None, None]:
+    """Requests never reach the developer's DATABASE_URL; ``db_client`` replaces this with its own database."""
+
+    def empty_db() -> Generator[Session, None, None]:
+        with _empty_database() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = empty_db
+    try:
+        yield
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
 @pytest.fixture
 def session_factory() -> Generator[sessionmaker[Session], None, None]:
     """Fresh in-memory SQLite database per test, shared across threads via StaticPool."""

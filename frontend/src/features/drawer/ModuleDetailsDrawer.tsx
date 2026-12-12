@@ -6,6 +6,8 @@ import {
     evaluatePlannedPrerequisite,
     formatPrerequisiteRule,
 } from '@/core/algorithms/ast_evaluator';
+import { isElective } from '@/core/courseTypes';
+import { useProgram } from '@/core/programCatalog';
 import { extractPrerequisiteCourseIds } from '@/core/layout';
 import { usePlannerStore } from '@/core/store';
 import { EditCourseButton } from '@/features/admin/components/EditCourseButton';
@@ -18,7 +20,8 @@ import type { Course, CourseType } from '@/types/curriculum';
 
 const TYPE_LABELS: Record<CourseType, string> = {
     CORE: 'Core course',
-    ELECTIVE: 'Elective',
+    TECHNICAL_ELECTIVE: 'Technical elective',
+    GENERAL_ELECTIVE: 'General elective',
     CAPSTONE: 'Capstone project',
     LAB: 'Lab',
 };
@@ -49,6 +52,7 @@ export function ModuleDetailsDrawer() {
     const toggleElective = usePlannerStore((state) => state.toggleElective);
 
     const activeCourses = useProgramCourses(activeProgramId);
+    const baskets = useProgram(activeProgramId).baskets;
     // The store holds the course as it was when opened; show the catalog's current version so an admin edit appears immediately.
     const inspectedCourse = useMemo(
         () =>
@@ -104,9 +108,10 @@ export function ModuleDetailsDrawer() {
 
     const courseState = getCourseState(inspectedCourse, activeCourses, selectedElectiveIds);
     const isSelectedElective = selectedElectiveIds.includes(inspectedCourse.id);
-    const isElective = inspectedCourse.type === 'ELECTIVE';
+    const isCourseElective = isElective(inspectedCourse);
     const isMultiSemester = (inspectedCourse.durationSemesters ?? 1) > 1;
     const typeLabel = TYPE_LABELS[inspectedCourse.type] ?? TYPE_LABELS.CORE;
+    const basket = baskets.find((candidate) => candidate.courseIds.includes(inspectedCourse.id));
     const formattedRule = formatPrerequisiteRule(inspectedCourse.prerequisiteRule);
     const hasComplexLogic = formattedRule.includes('AND') || formattedRule.includes('OR') || formattedRule.includes('Credits');
 
@@ -201,6 +206,11 @@ export function ModuleDetailsDrawer() {
                                     </span>
                                 )}
                             </div>
+                            {basket && (
+                                <p className="text-sm text-ink-muted" data-testid="drawer-basket">
+                                    Counts toward <span className="font-medium text-ink">{basket.name}</span>
+                                </p>
+                            )}
                         </div>
 
                         <EditCourseButton course={inspectedCourse} placement="drawer" />
@@ -371,7 +381,7 @@ export function ModuleDetailsDrawer() {
                 </div>
 
                 <div className="shrink-0 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
-                    {isElective ? (
+                    {isCourseElective ? (
                         <button
                             type="button"
                             onClick={() => toggleElective(inspectedCourse.id)}

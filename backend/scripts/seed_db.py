@@ -19,6 +19,7 @@ from app.core.database import SessionLocal, engine
 from app.models.curriculum import (
     Base,
     Course,
+    CreditBasket,
     CreditDistribution,
     DegreeProgram,
     PrerequisiteRule,
@@ -69,7 +70,11 @@ def validate_curriculum_integrity(programs_data: list[dict[str, Any]]) -> None:
 
 
 def seed_database(db: Session, programs_dir: Path | None = None) -> dict[str, int]:
-    """Populate database idempotently from curriculum JSON files."""
+    """Add the catalog programs, courses and baskets the database does not hold yet.
+
+    Insert-only: a program, course or basket that already exists is left exactly as it is, so re-running the seeder
+    never overwrites what staff edited or committed in the portal (students read the database, ADR-003).
+    """
     if programs_dir is None:
         programs_dir = settings.DATA_PROGRAMS_DIR
 
@@ -94,6 +99,8 @@ def seed_database(db: Session, programs_dir: Path | None = None) -> dict[str, in
         "courses_upserted": 0,
         "credit_distributions_upserted": 0,
         "prerequisite_rules_upserted": 0,
+        "baskets_upserted": 0,
+        "courses_kept": 0,
     }
 
     # 2. Upsert Degree Programs and Courses
@@ -111,13 +118,6 @@ def seed_database(db: Session, programs_dir: Path | None = None) -> dict[str, in
                 semesters_count=p_data.get("semestersCount", 8),
             )
             db.add(degree_prog)
-        else:
-            degree_prog.name = p_data["name"]
-            degree_prog.department = p_data["department"]
-            degree_prog.total_credits_required = p_data.get("totalCreditsRequired", 150)
-            degree_prog.min_credits_per_semester = p_data.get("minCreditsPerSemester", 18)
-            degree_prog.max_credits_per_semester = p_data.get("maxCreditsPerSemester", 24)
-            degree_prog.semesters_count = p_data.get("semestersCount", 8)
         db.flush()
         stats["programs_upserted"] += 1
 
@@ -143,20 +143,10 @@ def seed_database(db: Session, programs_dir: Path | None = None) -> dict[str, in
                 db.add(course)
                 db.flush()
                 stats["courses_upserted"] += 1
+                is_new_course = True
             else:
-                course.code = c_data["code"]
-                course.title = c_data["title"]
-                course.description = c_data.get("description", "")
-                course.total_credits = c_data["totalCredits"]
-                course.duration_semesters = c_data.get("durationSemesters", 1)
-                course.recommended_semester = c_data["recommendedSemester"]
-                course.type = c_data["type"]
-                course.prerequisite_rule = c_data.get("prerequisiteRule")
-                course.corequisites = c_data.get("corequisites", [])
-                course.offered_semesters = c_data.get("offeredSemesters", [])
-                course.syllabus_objectives = c_data.get("syllabusObjectives", [])
-                course.contact_hours = c_data.get("contactHours", {})
-                db.flush()
+                stats["courses_kept"] += 1
+                is_new_course = False
 
             # Ensure many-to-many program association exists
             assoc_stmt = select(program_courses).where(
@@ -171,8 +161,9 @@ def seed_database(db: Session, programs_dir: Path | None = None) -> dict[str, in
                     )
                 )
 
-            # Re-sync credit distributions idempotently
-            db.query(CreditDistribution).filter_by(course_id=course_id).delete()
+            if not is_new_course:
+                continue
+
             for dist in c_data.get("creditDistribution", []):
                 cd = CreditDistribution(
                     course_id=course_id,
@@ -184,7 +175,6 @@ def seed_database(db: Session, programs_dir: Path | None = None) -> dict[str, in
 
             # Sync explicit prerequisite_rules table record if present
             pr_rule = c_data.get("prerequisiteRule")
-            db.query(PrerequisiteRule).filter_by(course_id=course_id).delete()
             if pr_rule:
                 rule_record = PrerequisiteRule(
                     course_id=course_id,
@@ -193,6 +183,20 @@ def seed_database(db: Session, programs_dir: Path | None = None) -> dict[str, in
                 )
                 db.add(rule_record)
                 stats["prerequisite_rules_upserted"] += 1
+
+        # Catalog baskets are matched by name; an existing basket, edited in the portal or not, is kept as it is.
+        for b_data in p_data.get("baskets", []):
+            basket = db.execute(
+                select(CreditBasket).where(CreditBasket.program_id == prog_id, CreditBasket.name == b_data["name"])
+            ).scalar_one_or_none()
+            if basket is not None:
+                continue
+            basket = CreditBasket(program_id=prog_id, name=b_data["name"])
+            db.add(basket)
+            basket.required_credits = b_data["requiredCredits"]
+            basket.courses = [db.get(Course, course_id) for course_id in b_data.get("courseIds", [])]
+            db.flush()
+            stats["baskets_upserted"] += 1
 
     db.commit()
     return stats
