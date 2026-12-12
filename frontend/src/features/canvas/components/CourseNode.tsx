@@ -4,7 +4,7 @@ import type { NodeProps } from '@xyflow/react';
 import { CalendarCheck, Lock, Plus } from 'lucide-react';
 
 import { evaluatePlannedPrerequisite } from '@/core/algorithms/ast_evaluator';
-import { COURSE_TYPE_LABELS, COURSE_TYPE_SHORT_LABELS, isElective } from '@/core/courseTypes';
+import { COURSE_TYPE_LABELS, isElective } from '@/core/courseTypes';
 import { DEFAULT_LAYOUT_CONFIG } from '@/core/layout';
 import type { CourseLayoutNode } from '@/core/layout';
 import { usePlannerStore } from '@/core/store';
@@ -24,20 +24,22 @@ type CourseNodeState =
     | { kind: 'planned' }
     | { kind: 'locked'; label: string };
 
-// One hue per type on the stripe and the tag (the minimap uses the same tokens).
-const TYPE_HUES: Record<CourseType, { text: string; stripe: string }> = {
-    CORE: { text: 'text-type-core', stripe: 'bg-type-core' },
-    TECHNICAL_ELECTIVE: { text: 'text-type-technical', stripe: 'bg-type-technical' },
-    GENERAL_ELECTIVE: { text: 'text-type-general', stripe: 'bg-type-general' },
-    CAPSTONE: { text: 'text-type-capstone', stripe: 'bg-type-capstone' },
-    LAB: { text: 'text-type-lab', stripe: 'bg-type-lab' },
+// One hue per type on the stripe; the legend names them (the minimap uses the same tokens).
+const TYPE_STRIPES: Record<CourseType, string> = {
+    CORE: 'bg-type-core',
+    TECHNICAL_ELECTIVE: 'bg-type-technical',
+    GENERAL_ELECTIVE: 'bg-type-general',
+    CAPSTONE: 'bg-type-capstone',
+    LAB: 'bg-type-lab',
 };
 
-const STATE_CARD_STYLES: Record<CourseNodeState['kind'], string> = {
-    available: 'bg-surface border-line',
-    planned: 'bg-accent-soft/40 border-accent',
-    locked: 'bg-surface-muted border-line',
-};
+// An elective is see-through until the student adds it to the plan; required courses are always in the plan.
+const CARD_FILL = {
+    inPlan: 'bg-surface',
+    electiveNotInPlan: 'bg-surface/40',
+    locked: 'bg-surface-muted',
+    lockedElectiveNotInPlan: 'bg-surface-muted/40',
+} as const;
 
 // Graph focus wins over the course state so the selected path stays readable.
 const HIGHLIGHT_CARD_STYLES: Record<NodeHighlightStatus, string> = {
@@ -72,8 +74,8 @@ function getLockedLabel(
 
 /**
  * Course card on the prerequisite graph. The box is fixed by the layout grid, so the content is sized
- * to fit: a two-line title, then the type, credits and state row. The code stays in the accessible
- * name and the tooltip.
+ * to fit: a two-line title, then the credits and state row. The type shows as the stripe colour and the
+ * code stays in the accessible name and the tooltip.
  */
 export const CourseNode = memo(function CourseNode({
     data,
@@ -105,8 +107,17 @@ export const CourseNode = memo(function CourseNode({
         : { kind: 'available' };
 
     const typeLabel = COURSE_TYPE_LABELS[course.type] ?? COURSE_TYPE_LABELS.CORE;
-    const typeTag = COURSE_TYPE_SHORT_LABELS[course.type] ?? COURSE_TYPE_SHORT_LABELS.CORE;
-    const typeHue = TYPE_HUES[course.type] ?? TYPE_HUES.CORE;
+    const typeStripe = TYPE_STRIPES[course.type] ?? TYPE_STRIPES.CORE;
+    const isNotInPlan = isCourseElective && !isSelectedElective;
+    const cardFill =
+        nodeState.kind === 'locked'
+            ? isNotInPlan
+                ? CARD_FILL.lockedElectiveNotInPlan
+                : CARD_FILL.locked
+            : isNotInPlan
+            ? CARD_FILL.electiveNotInPlan
+            : CARD_FILL.inPlan;
+    const cardBorder = nodeState.kind === 'planned' ? 'border-accent' : 'border-line';
     const stateLabel =
         nodeState.kind === 'locked' ? nodeState.label : nodeState.kind === 'planned' ? 'Planned' : null;
     const focusStatus: NodeHighlightStatus = selected && highlightStatus === 'normal' ? 'active' : highlightStatus;
@@ -119,13 +130,14 @@ export const CourseNode = memo(function CourseNode({
                 stateLabel ? `, ${stateLabel}` : ''
             }`}
             data-state={nodeState.kind}
+            data-in-plan={!isNotInPlan}
             onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     openCourseDrawer(course);
                 }
             }}
-            className={`relative flex cursor-pointer select-none flex-col justify-between gap-1 rounded-2xl border py-2 pr-3 pl-4 font-sans shadow-sm transition-[opacity,border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none hover:shadow-md ${FOCUS_RING} ${STATE_CARD_STYLES[nodeState.kind]} ${HIGHLIGHT_CARD_STYLES[focusStatus]}`}
+            className={`relative flex cursor-pointer select-none flex-col justify-between gap-1 rounded-2xl border py-2 pr-3 pl-4 font-sans shadow-sm transition-[opacity,border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none hover:shadow-md ${FOCUS_RING} ${cardFill} ${cardBorder} ${HIGHLIGHT_CARD_STYLES[focusStatus]}`}
             style={{
                 width: spanWidth ?? 240,
                 height: DEFAULT_LAYOUT_CONFIG.nodeHeight,
@@ -138,7 +150,7 @@ export const CourseNode = memo(function CourseNode({
             <EditCourseButton course={course} placement="node" />
 
             <span
-                className={`absolute top-3 bottom-3 left-1.5 w-1 rounded-full ${typeHue.stripe}`}
+                className={`absolute top-3 bottom-3 left-1.5 w-1 rounded-full ${typeStripe}`}
                 aria-hidden="true"
                 data-testid="course-type-stripe"
             />
@@ -153,9 +165,6 @@ export const CourseNode = memo(function CourseNode({
 
             <div className="flex min-w-0 items-center gap-2">
                 <span className="flex min-w-0 flex-1 items-baseline gap-1.5 text-xs leading-6">
-                    <span className={`shrink-0 font-semibold ${typeHue.text}`} title={typeLabel}>
-                        {typeTag}
-                    </span>
                     <span className="truncate tabular-nums text-ink-muted">
                         {course.totalCredits} cr
                         {isMultiSemester && ` · ${durationSemesters} semesters`}
