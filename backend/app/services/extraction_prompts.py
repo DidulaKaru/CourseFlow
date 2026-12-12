@@ -26,7 +26,8 @@ Rules:
 - Copy facts from the document. Never invent a value: use null (or an empty list) when the document does not state it.
 - code: two to four letters followed by three to five digits, e.g. "EE2201". Remove spaces.
 - totalCredits: a whole number from 1 to 12, for the entire course.
-- courseType: CORE (compulsory), ELECTIVE (optional), LAB (laboratory course) or CAPSTONE (final year or \
+- courseType: CORE (compulsory), TECHNICAL_ELECTIVE (optional engineering or technical course), GENERAL_ELECTIVE \
+(optional management, humanities, language or arts course), LAB (laboratory course) or CAPSTONE (final year or \
 undergraduate project).
 - durationSemesters: 1 unless the document says the course spans several semesters or a full year.
 - recommendedSemester: the first semester of the course, 1 to 8.

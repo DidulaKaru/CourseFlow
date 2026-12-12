@@ -28,7 +28,7 @@ const ceElectiveNeedingMissingCourse: Course = {
     durationSemesters: 1,
     recommendedSemester: 7,
     creditDistribution: [{ semesterIndex: 7, creditsAllocated: 3 }],
-    type: 'ELECTIVE',
+    type: 'TECHNICAL_ELECTIVE',
     prerequisiteRule: { type: 'COURSE', courseId: 'CO2001' },
     corequisites: [],
     offeredSemesters: [],

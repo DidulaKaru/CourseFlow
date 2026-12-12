@@ -107,6 +107,7 @@ describe('DegreeSelector Component (CF-115)', () => {
                 minCreditsPerSemester: 18,
                 maxCreditsPerSemester: 24,
                 semestersCount: 8,
+                baskets: [],
                 courses: [],
             },
         ];

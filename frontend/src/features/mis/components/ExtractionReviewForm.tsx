@@ -3,9 +3,11 @@ import type { FormEvent, ReactNode } from 'react';
 import { ArrowLeft, CircleAlert, CircleCheck, Loader2, Plus, Quote, Trash2, TriangleAlert, X } from 'lucide-react';
 import type { RuleIssue } from '@/core/algorithms/ast_evaluator';
 import { MIS_UPLOADS_HASH } from '@/core/hashRoute';
-import { AVAILABLE_PROGRAMS, getProgramCourses } from '@/data/mockCourses';
+import { useProgram, useProgramCatalogStore } from '@/core/programCatalog';
+import { AVAILABLE_PROGRAMS } from '@/data/mockCourses';
 import { AstVisualEditor } from '@/features/admin/components/AstVisualEditor';
-import { COURSE_TYPES, MAX_CREDITS, MIN_CREDITS, SEMESTER_COUNT, resizeDistribution } from '@/features/admin/utils/courseForm';
+import { COURSE_TYPES, COURSE_TYPE_LABELS } from '@/core/courseTypes';
+import { MAX_CREDITS, MIN_CREDITS, SEMESTER_COUNT, resizeDistribution } from '@/features/admin/utils/courseForm';
 import type { AdminCourse } from '@/features/admin/utils/courseForm';
 import { commitExtractionJob } from '@/features/mis/api/extraction';
 import { ConfidenceBadge } from '@/features/mis/components/ConfidenceBadge';
@@ -29,9 +31,7 @@ import type {
     ReviewedField,
 } from '@/features/mis/utils/reviewForm';
 import type { ExtractionJob } from '@/features/mis/utils/uploadRules';
-import type { CourseType } from '@/types/curriculum';
 
-const TYPE_LABELS: Record<CourseType, string> = { CORE: 'Core', ELECTIVE: 'Elective', LAB: 'Lab', CAPSTONE: 'Capstone' };
 const SEMESTERS = Array.from({ length: SEMESTER_COUNT }, (_, index) => index + 1);
 
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
@@ -127,7 +127,12 @@ export function ExtractionReviewForm({ job, onCommitted }: ExtractionReviewFormP
 
     const scores = job.confidenceScores;
     const hints = useMemo(() => extractionHints(job.extractedData), [job.extractedData]);
-    const catalog = useMemo(() => (values.programId === '' ? [] : getProgramCourses(values.programId)), [values.programId]);
+    const reviewProgramCourses = useProgram(values.programId).courses;
+    const loadProgram = useProgramCatalogStore((state) => state.loadProgram);
+    const catalog = useMemo(
+        () => (values.programId === '' ? [] : reviewProgramCourses),
+        [values.programId, reviewProgramCourses]
+    );
     const catalogIds = useMemo(() => new Set(catalog.map((course) => course.id)), [catalog]);
     const courseCodes = useMemo(() => new Map(catalog.map((course) => [course.id, course.code])), [catalog]);
     const code = normalizeCourseCode(values.code);
@@ -145,6 +150,11 @@ export function ExtractionReviewForm({ job, onCommitted }: ExtractionReviewFormP
         [values.programId, values.prerequisiteRule, code, catalogIds, serverRuleIssues]
     );
     const corequisiteOptions = catalog.filter((course) => course.id !== code && !values.corequisites.includes(course.id));
+
+    // Check references against the live catalog, so courses that exist only in the database are known.
+    useEffect(() => {
+        if (values.programId !== '') void loadProgram(values.programId);
+    }, [values.programId, loadProgram]);
 
     useEffect(() => {
         if (attempt === 0) return;
@@ -343,7 +353,7 @@ export function ExtractionReviewForm({ job, onCommitted }: ExtractionReviewFormP
                             {values.type === '' && <option value="">Choose a type…</option>}
                             {COURSE_TYPES.map((type) => (
                                 <option key={type} value={type}>
-                                    {TYPE_LABELS[type]}
+                                    {COURSE_TYPE_LABELS[type]}
                                 </option>
                             ))}
                         </select>

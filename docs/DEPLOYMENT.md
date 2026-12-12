@@ -34,37 +34,47 @@ Neon provides 0.5 GiB of storage, autoscaling compute, and native connection poo
    postgresql://neondb_owner:npg_password@ep-cool-fog-12345678-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require
    ```
 
-### Step 3: Initialize Database Schema & Seed Data
-From your local terminal, run the CourseFlow idempotent database seeder pointing to your Neon database:
+### Step 3: Create the Schema and Seed Data
+Schema changes ship as Alembic revisions (`0001_initial_curriculum_tables` through `0005_baskets_and_accounts`). From your local terminal, point `DATABASE_URL` at your Neon database:
 
 ```powershell
-# Set your Neon connection string in your shell or .env
 $env:DATABASE_URL="postgresql://neondb_owner:npg_password@ep-cool-fog-12345678-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require"
-
-# Execute database migration and curriculum seeding
-python backend/scripts/seed_db.py
-```
-
-This creates all PostgreSQL tables (`degree_programs`, `courses`, `prerequisite_rules`, `credit_distributions`, `course_evaluations`) and populates Computer Engineering & Electrical Engineering curriculums.
-
-### Step 4: Apply Schema Migrations
-
-Schema changes ship as Alembic revisions (`0001_initial_curriculum_tables`, `0002_course_updated_at`, `0003_extraction_jobs_table`, ...). Run them against the same `DATABASE_URL` from the `backend/` directory:
-
-```powershell
 cd backend
 
 # New database: migrate first, then seed
 python -m alembic upgrade head
 python scripts/seed_db.py
+```
 
-# Existing database created before Alembic was used (by seed_db.py alone, so it has no alembic_version table):
-# mark it as being at the initial revision once, then upgrade
+The seeder is insert-only: it adds the Computer Engineering and Electrical Engineering programs, courses and baskets the database doesn't hold yet, and never changes existing rows. Re-running it is safe and won't undo staff edits or committed syllabi.
+
+For a database created before Alembic was used (by `seed_db.py` alone, so it has no `alembic_version` table), mark it as being at the initial revision once, then upgrade:
+
+```powershell
 python -m alembic stamp 0001_initial_curriculum_tables
 python -m alembic upgrade head
 ```
 
-Without the `stamp` step, `upgrade head` fails on an existing database with "table already exists". Run `python -m alembic current` to confirm the database is at `head`. Re-run `upgrade head` after every release that adds a revision (CF-202 adds `courses.updated_at`).
+Without the `stamp` step, `upgrade head` fails on such a database with "table already exists". Run `python -m alembic current` to confirm the database is at `head`, and re-run `upgrade head` after every release that adds a revision.
+
+### Replacing the mock catalog with the official one
+
+The catalog the app ships with is mock data. Do this once per program, before announcing the app to students (they see an empty program while it is being refilled):
+
+1. In the staff portal, open **Courses**, choose the program and use **Start … over** (type the program ID to confirm).
+2. Upload each official syllabus under **Syllabus uploads**, review it and commit it to that program.
+3. For a course both programs teach, commit its syllabus into one program, then add it to the other with **Add a course from another program**.
+4. Recreate the credit baskets on **Baskets**.
+5. When both programs are complete, write the database back into the bundled catalogs so the offline fallback and seed data are real:
+
+   ```powershell
+   cd backend
+   python scripts/export_catalog.py
+   cd ..
+   python scripts/check_invariants.py --only catalog,catalog-immutable
+   ```
+
+   Commit the two changed JSON pairs as a `data(...)` PR; it needs a human approval (`CF_ALLOW_CATALOG_EDIT=1`) because catalog facts change.
 
 ---
 
@@ -78,9 +88,9 @@ Vercel provides 100GB-hours/month of serverless execution and 100GB bandwidth on
 3. Import your `CourseFlow` repository.
 
 ### Step 2: Configure Project Settings
-- **Framework Preset:** Other
-- **Root Directory:** `./` (or `backend` if you want a dedicated backend project).
-- CourseFlow includes root and backend `vercel.json` and `api/index.py` files to support either configuration automatically.
+- **Root Directory:** `backend`. Vercel serves the app from `backend/main.py`.
+- Keep `backend/vercel.json` free of `rewrites` and `routes`: a catch-all rewrite made every route return 404 (CF-227).
+- The repository root also has a `vercel.json` that rewrites to `api/index.py`. It still contains that kind of rewrite and is unverified, so do not deploy from the root without testing it.
 
 ### Step 3: Add Environment Variables
 In the **Environment Variables** section, configure:
@@ -113,7 +123,7 @@ In the **Environment Variables** section, configure:
 
 ### Step 5: MIS Extraction
 
-Extraction (CF-231 to CF-235) calls the Gemini API, so it needs no local model or GPU. Set `GEMINI_API_KEY` and `GEMINI_MODEL`, and apply migration `0003_extraction_jobs_table` first (Section 1, Step 4).
+Extraction (CF-231 to CF-235) calls the Gemini API, so it needs no local model or GPU. Set `GEMINI_API_KEY` and `GEMINI_MODEL`, and migrate the database to `head` first (Section 1, Step 3).
 
 **Model.** Use `GEMINI_MODEL=gemini-3.5-flash-lite`. In December 2026 Google recommends it for structured JSON extraction, it is the cheapest of Google's current general models ($0.30 / $2.50 per million input/output tokens) and it is on the free tier. If reviewers find too many wrong fields, try `gemini-4-hydrogen` ($1.50 / $7.50, also on the free tier). It thinks at `high` by default, so it is slower and uses more output tokens. Check [Google's model list](https://aistudio.google.com/docs/models) before you pick, because names are retired.
 
@@ -127,7 +137,7 @@ The recommended place to run extraction is Docker Compose. The backend image inc
 docker compose up -d
 ```
 
-Vercel is **not verified** for extraction. The backend processes each upload in a FastAPI background task after the HTTP response, which a serverless function may not be allowed to finish. Vercel also caps request bodies at about 4.5 MB (the upload limit is 15 MB), and its install uses the root `requirements.txt`, which lacks the extraction libraries (they are in `backend/requirements.txt`; with Root Directory set to `backend` the full file is installed, but there is no Tesseract). Until that is tested, treat Vercel as serving the student app and the course editor only.
+Vercel is **not verified** for extraction. The backend processes each upload in a FastAPI background task after the HTTP response, which a serverless function may not be allowed to finish. Vercel also caps request bodies at about 4.5 MB (the upload limit is 15 MB) and has no Tesseract. A deploy from the repository root would also miss the extraction libraries, which are only in `backend/requirements.txt`. Until this is tested, treat Vercel as serving the public API and the course editor only.
 
 **Live smoke test (CF-207).** This runs the real pipeline on one file, without a database or the web app. It prints the extracted course, the per-field confidence, the synthesized prerequisite rule, and the tokens and seconds for each Gemini call. Every run counts against the key's quota and, on a paid key, is billed. Run from the repository root, it also reads the keys from your `.env` file. The JSON report goes to stdout, and retries and Google's reasons for rejected requests go to stderr.
 
@@ -150,7 +160,7 @@ Cloudflare Pages provides unlimited bandwidth, 500 builds/month, and free SSL on
 ### Step 2: Configure Build Settings
 In the **Set up builds and deployments** screen:
 - **Project Name:** `courseflow` (or chosen subdomain)
-- **Production Branch:** `dev` or `main`
+- **Production Branch:** `main`
 - **Framework Preset:** `Vite`
 - **Root Directory:** `frontend`
 - **Build Command:** `npm run build`
@@ -180,11 +190,13 @@ Once both services are deployed:
 1. Open `https://<your-project>.pages.dev`.
 2. Verify that the curriculum canvas renders with the 8-semester layout (and the semester list on a phone-width window).
 3. Test vertical scrolling: confirm that the canvas stops cleanly above Semester 1 and below Semester 8 without drifting into the void.
-4. Toggle between Computer Engineering and Electrical Engineering to verify theme switching (`data-department="ce"` frost blue / `data-department="ee"` dwemer amber).
-5. Open a course module drawer: verify syllabus objectives, contact hours, and prerequisite dependencies.
-6. Click **PDF Export**: confirm that client-side rendering compiles your academic plan cleanly.
-7. Faculty API check: `POST /api/v1/auth/login` with the admin credentials returns an `accessToken`; `GET /api/v1/auth/me` with `Authorization: Bearer <token>` returns the admin identity; the same call without a token returns 401. `GET /api/programs` must still work with no token.
-8. Course edits are saved to PostgreSQL, but the student canvas currently loads the bundled catalog files, so edits do not appear for students until the read path moves to the database (see `docs/SYSTEM_STATE.md`, section 4).
+4. Toggle between Computer Engineering and Electrical Engineering to verify theme switching (`data-department="ce"` teal / `data-department="ee"` orange).
+5. Open a course: verify its description, prerequisites, what it unlocks and, for an elective, the **Add to plan** button.
+6. Download the plan as a PDF and open it.
+7. Staff portal check: open `/#/admin`, sign in and confirm the overview loads (see `ADMIN_PORTAL_GUIDE.md`).
+8. Faculty API check: `POST /api/v1/auth/login` with the admin credentials returns an `accessToken`; `GET /api/v1/auth/me` with `Authorization: Bearer <token>` returns the admin identity; the same call without a token returns 401. `GET /api/programs` must still work with no token.
+9. Live curriculum check: `GET /api/programs/computer-eng` returns `baskets` and courses typed `TECHNICAL_ELECTIVE` / `GENERAL_ELECTIVE`. Edit a course title in the portal, reload the planner, and confirm students see it (ADR-003). If the database is unreachable the API falls back to the bundled catalogs after a 5-second connect timeout, so a planner that never shows portal edits usually means `DATABASE_URL` is wrong or the database isn't migrated.
+10. Accounts check: on **Accounts**, add a lecturer, sign in as them in a private window, then remove the account and confirm their session ends.
 
 ---
 

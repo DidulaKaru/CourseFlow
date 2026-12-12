@@ -3,9 +3,9 @@
 ## 1. Domain Scope & Invariants
 - **FastAPI Core (`app/`):** Async Python REST API delivering curriculum graph datasets, constraint validation, and document parsing endpoints.
 - **Contract-First Synchronization:** Backend Pydantic models in `app/schemas/` must mirror `src/types/curriculum.ts` 1:1 using camelCase aliases (`to_camel`).
-- **OpenAPI Type Generation:** TypeScript definitions are synchronized via `npm run generate-types`, which invokes `openapi-typescript http://localhost:8000/openapi.json -o src/types/api.ts`.
+- **OpenAPI Type Generation:** TypeScript definitions are synchronized via `npm --workspace=frontend run generate-types`, which invokes `openapi-typescript http://localhost:8000/openapi.json -o src/types/api.ts`.
 - **Database Boundary:** Single PostgreSQL instance with `pgvector` extension for semantic syllabus search. No dual databases.
-- **Authentication Boundary (ADR-002):** Only the faculty admin routes (`/auth`, `/courses`, later `/extraction`) are authenticated. `/programs` and `/plans` are public. Student-facing reads still use the bundled JSON catalogs, not PostgreSQL.
+- **Authentication Boundary (ADR-002):** Only the faculty admin routes (`/auth`, `/courses`, `/extraction`) are authenticated. `/programs` and `/plans` are public. Student-facing reads (`/programs`) come from PostgreSQL with the bundled JSON catalogs as fallback (ADR-003).
 
 ## 2. Directory Structure & Key Modules
 ```text
@@ -19,14 +19,17 @@ backend/
 │   ├── schemas/                   # Pydantic DTOs & data contracts
 │   │   ├── curriculum.py          # Course, PrerequisiteRule AST, DegreeProgram
 │   │   ├── plans.py               # PlanValidationRequest, PlanValidationResponse
-│   │   └── auth.py                # LoginRequest, TokenResponse, AuthenticatedUser, UserRole (CF-201)
+│   │   ├── auth.py                # LoginRequest, TokenResponse, AuthenticatedUser, UserRole (CF-201)
+│   │   ├── extraction.py          # Structured extraction DTOs (CF-233)
+│   │   └── extraction_jobs.py     # Job API request/response models (CF-204)
 │   ├── api/
 │   │   ├── deps.py                # Auth guards: CurrentUser / AdminUser / StaffUser (CF-201)
 │   │   └── v1/                    # API v1 endpoint routers
-│   │       ├── api.py             # Router aggregator mounting /auth, /programs and /plans
+│   │       ├── api.py             # Router aggregator: /auth, /courses, /extraction, /programs, /plans
 │   │       └── endpoints/
 │   │           ├── auth.py        # POST /auth/login, POST /auth/refresh, GET /auth/me
-│   │           ├── courses.py     # GET/POST /courses, GET/PUT/PATCH /courses/{id} (ADMIN only, CF-202, CF-208)
+│   │           ├── courses.py     # Course reads, create/update, prerequisites, distribution (ADMIN only)
+│   │           ├── extraction.py  # Upload, job list/status/document, commit (ADMIN or FACULTY_REVIEWER)
 │   │           ├── programs.py    # GET /api/programs, GET /api/programs/{id}
 │   │           └── plans.py       # POST /api/plans/validate
 │   ├── services/
@@ -41,21 +44,20 @@ backend/
 │   └── models/                    # SQLAlchemy database ORM models
 ├── alembic/versions/              # 0001_initial_curriculum_tables -> 0002_course_updated_at -> 0003_extraction_jobs_table
 │                                  #   -> 0004_extraction_job_document (single chain)
-├── tests/                         # Pytest test suite (151 tests)
-│   ├── conftest.py                # Shared fixtures: client, db_client (in-memory SQLite), admin_headers, reviewer_headers
-│   ├── test_schemas.py            # Contract fidelity & Pydantic model serialization
-│   ├── test_ast.py                # Python AST prerequisite evaluator unit tests
-│   ├── test_programs.py           # Endpoint integration tests (programs & validation)
-│   ├── test_main.py               # App startup, health, CORS, OpenAPI
-│   ├── test_database.py           # ORM models and seeder idempotency
-│   ├── test_layout.py             # Layout contract tests
-│   ├── test_auth.py               # Faculty authentication, RBAC, token hardening (CF-201)
-│   ├── test_courses.py            # Admin course CRUD and validation (CF-202)
-│   └── test_migrations.py         # Alembic upgrade/downgrade and single-head check
-├── scripts/                       # Database seed scripts & schema exporters
+├── tests/                         # Pytest suite on in-memory SQLite; the PostgreSQL tests need CF_TEST_POSTGRES_URL
+│   ├── conftest.py                # Shared fixtures: client, db_client, admin_headers, reviewer_headers
+│   ├── test_auth.py, test_courses.py, test_course_prerequisites.py, test_admin_read_access.py
+│   ├── test_extraction*.py, test_pdf_parser.py, test_extractor.py, test_ast_synthesizer.py,
+│   │   test_llm_client.py, test_ingestion_*.py, test_syllabus_fixtures.py, test_smoke_extraction.py
+│   ├── test_migrations.py, test_postgres_integration.py, test_database.py
+│   └── test_guardrails.py, test_ci_workflow.py, test_precommit_config.py, test_security_gates.py, ...
+├── scripts/
 │   ├── export_openapi.py          # Standalone OpenAPI schema exporter
 │   ├── seed_db.py                 # Idempotent catalog seeder
-│   └── hash_password.py           # Generates bcrypt hashes for ADMIN/REVIEWER_PASSWORD_HASH
+│   ├── hash_password.py           # bcrypt hashes for ADMIN/REVIEWER_PASSWORD_HASH
+│   └── smoke_extraction.py        # Live Gemini extraction of one file (CF-207)
+├── data/programs/                 # Copy of the frontend catalogs
+├── main.py, vercel.json           # Vercel entrypoint; keep vercel.json free of rewrites (CF-227)
 └── requirements.txt               # Python dependencies
 ```
 
@@ -69,7 +71,7 @@ backend/
 
 - **CF-201 (Faculty Admin Authentication):** Stateless JWT (PyJWT, HS256) auth for faculty only; students stay unauthenticated (ADR-001).
   - `POST /api/v1/auth/login` (JSON `{username, password}` → `{accessToken, tokenType, expiresIn, user}`), `POST /api/v1/auth/refresh` (needs a still-valid token), `GET /api/v1/auth/me`. Also mounted under `/api`.
-  - **Accounts come from environment** (`ADMIN_USERNAME`/`ADMIN_PASSWORD_HASH`, `REVIEWER_USERNAME`/`REVIEWER_PASSWORD_HASH`); there are no default credentials and no database table. Create hashes with `python backend/scripts/hash_password.py`.
+  - **Accounts come from environment** (`ADMIN_USERNAME`/`ADMIN_PASSWORD_HASH`, `REVIEWER_USERNAME`/`REVIEWER_PASSWORD_HASH`) **and from `staff_accounts`**, which administrators manage through `/accounts` (`services/account_service.py`, ADR-003). `find_staff_account(db, username)` checks the environment first. Environment accounts can't be created over or removed through the API, and an administrator can't remove their own account. There are no default credentials. Create hashes with `python backend/scripts/hash_password.py`.
   - **Guards** (`app/api/deps.py`): `CurrentUser` (any session), `AdminUser` (role `ADMIN`: course/prerequisite mutations), `StaffUser` (`ADMIN` or `FACULTY_REVIEWER`: extraction upload/review/commit). Missing/invalid/expired token → 401 with `WWW-Authenticate: Bearer`; wrong role → 403. Use them as `def handler(user: AdminUser)`.
   - **Invariants:** the role is always read from configuration, never from the token; removing an account revokes its live tokens; `SECRET_KEY` left at its default is refused when `ENVIRONMENT` is `production`/`staging` or on Vercel. Never attach a guard to `/programs` or `/plans`.
   - Uses `bcrypt` directly (not `passlib`, which is unmaintained and breaks on bcrypt 5).

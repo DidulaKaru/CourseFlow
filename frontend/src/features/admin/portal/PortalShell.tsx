@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft, BookOpen, FileUp, LayoutDashboard, LogOut } from 'lucide-react';
+import { ArrowLeft, BookOpen, FileUp, Layers, LayoutDashboard, LogOut, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { ADMIN_HASH, PLANNER_HASH } from '@/core/hashRoute';
@@ -14,6 +14,8 @@ const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus
 const NAV_ICONS: Record<PortalPage, LucideIcon> = {
     'admin-overview': LayoutDashboard,
     'admin-courses': BookOpen,
+    'admin-baskets': Layers,
+    'admin-accounts': Users,
     'mis-uploads': FileUp,
     'mis-review': FileUp,
 };

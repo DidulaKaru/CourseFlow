@@ -24,7 +24,7 @@ export interface LayoutConfig {
 
 export const DEFAULT_LAYOUT_CONFIG: LayoutConfig = {
     nodeWidth: 240,
-    nodeHeight: 110,
+    nodeHeight: 84,
     horizontalGap: 20,
     verticalGap: 24,
     semesterGap: 60,
@@ -189,7 +189,7 @@ export function extractPrerequisiteCourseIds(rule: PrerequisiteRule | null): str
 
 /**
  * Priority weighting for course types when resolving initial placement:
- * CORE (0) -> LAB (1) -> CAPSTONE (2) -> ELECTIVE (3).
+ * CORE (0) -> LAB (1) -> CAPSTONE (2) -> TECHNICAL_ELECTIVE (3) -> GENERAL_ELECTIVE (4).
  */
 export function getCourseTypePriority(type: Course['type']): number {
     switch (type) {
@@ -199,10 +199,12 @@ export function getCourseTypePriority(type: Course['type']): number {
             return 1;
         case 'CAPSTONE':
             return 2;
-        case 'ELECTIVE':
+        case 'TECHNICAL_ELECTIVE':
             return 3;
-        default:
+        case 'GENERAL_ELECTIVE':
             return 4;
+        default:
+            return 5;
     }
 }
 

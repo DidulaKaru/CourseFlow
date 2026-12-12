@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { ReactFlowProvider } from '@xyflow/react';
 import type { CourseLayoutNode } from '@/core/layout';
 import { usePlannerStore } from '@/core/store';
+import { isElective } from '@/core/courseTypes';
 import { getProgramCourses } from '@/data/mockCourses';
 import type { Course } from '@/types/curriculum';
 import { CourseNode } from '../CourseNode';
@@ -29,7 +30,7 @@ function setupNodeContainer(
         durationSemesters: 1,
         recommendedSemester: 7,
         creditDistribution: [{ semesterIndex: 7, creditsAllocated: 3 }],
-        type: 'ELECTIVE',
+        type: 'TECHNICAL_ELECTIVE',
         prerequisiteRule: null,
         corequisites: [],
         offeredSemesters: ['FALL'],
@@ -84,7 +85,7 @@ describe('CourseNode Component (CF-112)', () => {
         document.body.innerHTML = '';
     });
 
-    it('renders course code, title, credits, and type label', () => {
+    it('renders title, credits and type label, keeping the code in the accessible name only', () => {
         const { container, cleanup } = setupNodeContainer({
             code: 'CO1002',
             title: 'Programming Methodology',
@@ -92,10 +93,29 @@ describe('CourseNode Component (CF-112)', () => {
             type: 'CORE',
         });
 
-        expect(container.textContent).toContain('CO1002');
+        const card = container.querySelector('[role="article"]') as HTMLDivElement;
+        expect(card.getAttribute('aria-label')).toContain('CO1002');
+        expect(container.textContent).not.toContain('CO1002');
         expect(container.textContent).toContain('Programming Methodology');
         expect(container.textContent).toContain('3 cr');
         expect(container.textContent).toContain('Core');
+
+        cleanup();
+    });
+
+    it.each([
+        ['CORE', 'Core', 'type-core'],
+        ['TECHNICAL_ELECTIVE', 'TE', 'type-technical'],
+        ['GENERAL_ELECTIVE', 'GE', 'type-general'],
+        ['CAPSTONE', 'Capstone', 'type-capstone'],
+        ['LAB', 'Lab', 'type-lab'],
+    ] as const)('colors the %s stripe and tag with its own type token', (type, label, token) => {
+        const { container, cleanup } = setupNodeContainer({ type });
+
+        const stripe = container.querySelector('[data-testid="course-type-stripe"]');
+        expect(stripe?.classList.contains(`bg-${token}`)).toBe(true);
+        const tag = [...container.querySelectorAll('span')].find((el) => el.textContent === label);
+        expect(tag?.classList.contains(`text-${token}`)).toBe(true);
 
         cleanup();
     });
@@ -118,7 +138,7 @@ describe('CourseNode Component (CF-112)', () => {
         const { container, cleanup } = setupNodeContainer({
             id: 'CO544',
             code: 'CO544',
-            type: 'ELECTIVE',
+            type: 'TECHNICAL_ELECTIVE',
         });
 
         const toggleBtn = container.querySelector('button[title="Add elective to plan"]') as HTMLButtonElement;
@@ -196,7 +216,7 @@ describe('CourseNode Component (CF-112)', () => {
     });
 
     it('shows the Planned state with an accent border once the elective is added to the plan', () => {
-        const { container, cleanup } = setupNodeContainer({ id: 'CO544', code: 'CO544', type: 'ELECTIVE' });
+        const { container, cleanup } = setupNodeContainer({ id: 'CO544', code: 'CO544', type: 'TECHNICAL_ELECTIVE' });
 
         const card = container.querySelector('[role="article"]') as HTMLDivElement;
         expect(card.getAttribute('data-state')).toBe('available');
@@ -211,7 +231,7 @@ describe('CourseNode Component (CF-112)', () => {
 
         expect(card.getAttribute('data-state')).toBe('planned');
         expect(card.classList.contains('border-accent')).toBe(true);
-        expect(card.getAttribute('aria-label')).toBe('CO544: Machine Learning, 3 credits, Elective, Planned');
+        expect(card.getAttribute('aria-label')).toBe('CO544: Machine Learning, 3 credits, Technical elective, Planned');
         expect(toggleBtn.textContent).toBe('Planned');
         expect(toggleBtn.getAttribute('aria-pressed')).toBe('true');
         expect(toggleBtn.title).toBe('Remove elective from plan');
@@ -241,7 +261,7 @@ describe('CourseNode Component (CF-112)', () => {
         'names the missing %s catalog prerequisite in the locked chip until it is planned',
         (programId) => {
             usePlannerStore.getState().setActiveProgram(programId);
-            const elective = getProgramCourses(programId).find((c) => c.type === 'ELECTIVE');
+            const elective = getProgramCourses(programId).find(isElective);
             expect(elective).toBeDefined();
             if (!elective) return;
 
@@ -276,7 +296,7 @@ describe('CourseNode Component (CF-112)', () => {
             id: 'CO544',
             code: 'CO544',
             title: 'Machine Learning',
-            type: 'ELECTIVE',
+            type: 'TECHNICAL_ELECTIVE',
         });
 
         const card = container.querySelector('[role="article"]') as HTMLDivElement;

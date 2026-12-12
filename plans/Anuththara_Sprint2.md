@@ -1,5 +1,7 @@
 # Sprint 2 Implementation Plan: Anuththara (Database & AI Engineer)
 
+> **Changed after planning (1 December 2026): CourseFlow does not use Ollama or a local model.** Extraction calls the Gemini API (`GEMINI_API_KEY`, `GEMINI_MODEL`). Every mention of Ollama, Qwen, Phi, a local SLM or GPU setup below is the original plan, not what was built. See [`docs/SYSTEM_STATE.md`](../docs/SYSTEM_STATE.md).
+
 **Official Project Role:** Database & AI Engineer  
 **Sprint Window:** November 02, 2026 – November 22, 2026 (3 Weeks)  
 **Sprint Goal:** Deliver an automated Module Information Sheet (MIS) Ingestion & Feature Extraction Engine capable of parsing syllabus PDFs/DOCXs, extracting metadata and prerequisite ASTs using a local Small Language Model (Qwen 2.5 7B via Ollama + Instructor), surfaced via a side-by-side human review screen with 1-click database commit. Deploy authenticated admin in-app module content editor.  
@@ -92,6 +94,8 @@ Anuththara leads database architecture, schema migrations, natural language proc
 ---
 
 ### CF-232: Local SLM Integration & Ollama Client Architecture (5 SP)
+
+> **Replaced.** An Ollama client was delivered first; it was then replaced by `GeminiClient` (`backend/app/services/llm_client.py`).
 * **Description:** Build the backend client service interfacing with the containerized Ollama instance running Qwen 2.5 7B-Instruct.
 * **Target Files:**
   - `backend/app/services/llm_client.py`
@@ -113,6 +117,8 @@ Anuththara leads database architecture, schema migrations, natural language proc
 ---
 
 ### CF-233: Grammar-Guided Structured Extraction with Instructor & Pydantic (5 SP)
+
+> **Updated.** Structured extraction now runs against the Gemini API, not Ollama; Instructor still validates the answer.
 * **Description:** Integrate `instructor` with Ollama to enforce strict Pydantic model decoding, guaranteeing syntactically valid JSON responses and calculating field-level confidence scores.
 * **Target Files:**
   - `backend/app/services/extractor.py`

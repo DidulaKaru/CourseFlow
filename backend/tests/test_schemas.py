@@ -160,3 +160,11 @@ def test_openapi_schema_contains_curriculum_definitions():
     assert "totalCreditsRequired" in program_props
     assert "minCreditsPerSemester" in program_props
     assert "maxCreditsPerSemester" in program_props
+
+
+def test_jobs_extracted_before_the_ge_te_split_ask_the_reviewer_for_the_type():
+    """Stored extraction results may still say ELECTIVE; the reviewer must now choose general or technical."""
+    from app.schemas.extraction import ExtractedCourse
+
+    assert ExtractedCourse.model_validate({"courseType": "ELECTIVE"}).course_type is None
+    assert ExtractedCourse.model_validate({"courseType": "GENERAL_ELECTIVE"}).course_type == "GENERAL_ELECTIVE"

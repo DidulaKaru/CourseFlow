@@ -35,36 +35,28 @@ CourseFlow formalizes curriculum planning by treating an academic degree program
 
 ---
 
-## 2. Key Capabilities
+## 2. What CourseFlow Does Today
 
-### 🎓 Zero-Login Student Degree Planner (Local-First)
-- **Zero Friction:** Immediate access to interactive degree roadmaps without registration, passwords, or login barriers.
-- **8-Semester Banded Swimlanes:** Courses snap into deterministic semester columns ($X = (\text{semesterIndex} - 1) \times 280\text{px}$ for 1-indexed semesters) with optimized vertical ordering ($Y$) to minimize edge crossings.
-- **Interactive Dependency Tracing:** Clicking or hovering a module isolates its entire upstream prerequisite chain and downstream unlocked electives while dimming unrelated graph elements.
-- **Client-Side Persistence:** Planned electives, completed courses, and semester allocations persist automatically in the browser via `localStorage`. Plans can be exported and imported as portable JSON files.
-- **Official PDF Export:** Exports the validated 8-semester schedule into a formatted academic planning sheet via `@react-pdf/renderer`.
+Two programs ship: Computer Engineering and Electrical Engineering.
 
-### ⚙️ Rule & Constraint Validation Engine
-- **Prerequisite Abstract Syntax Trees (AST):** Evaluates recursive boolean logic (`AND`, `OR`, `CREDIT_THRESHOLD`) dynamically against completed courses and total earned credits.
-- **Credit Boundary Watchdogs:** Live calculation of per-semester credit sums, providing visual warnings if a student's workload drops below 18 credits or exceeds semester caps.
-- **Spanning Capstone Support:** Supports multi-semester courses (e.g., 6-credit Final Year Projects) by splitting credit loads evenly across consecutive semesters without breaking node identity or primary keys.
-- **Critical Path / Longest Path Highlighting:** Evaluates zero-slack dependency bottlenecks from 100-level prerequisites to graduation, visually flagging high-risk courses.
+### Student planner (no login)
+- **Mobile-first:** a semester-by-semester list on phones, an interactive prerequisite graph on larger screens, and an opt-in dark theme.
+- **Prerequisite tracing:** selecting a course highlights what it needs and what it unlocks.
+- **Elective planning:** add or remove electives, keep several named plans per program, and see which courses are still locked and why.
+- **Credit checks:** per-semester totals (18 to 24 credits is a good load) and progress towards 150 credits. Multi-semester courses split their credits across terms.
+- **Local persistence:** plans are saved in the browser with `localStorage`.
+- **PDF export:** a printable study plan generated in the browser.
 
-### 📄 Module Information Sheet (MIS) Ingestion & Feature Extraction
-- **Automated Document Ingestion:** Drag-and-drop upload for raw syllabus PDFs and DOCXs.
-- **Syllabus Parsing & Extraction:** OCR and language processing extract course codes, titles, credits, contact hours, and semester offerings.
-- **Automated AST Rule Synthesis:** Converts natural-language prerequisite clauses into structured JSON boolean formulas.
-- **Human-in-the-Loop Review:** Side-by-side interface for faculty data officers to review extracted metadata, adjust confidence-flagged items, and commit verified courses directly to the curriculum database.
+### Staff portal (`#/admin`)
+- **Course editing:** administrators edit course details and build prerequisite rules visually. Rules that would create a circular dependency are rejected.
+- **Syllabus ingestion:** upload Module Information Sheets (PDF or DOCX), which are read with OCR fallback and extracted with the Gemini API.
+- **Human review:** the document sits beside the extracted fields with a confidence badge on each; nothing enters the catalog until a person commits it.
 
-### 🛡️ Faculty Admin Portal & Graph Integrity
-- **Web-Based Content Editor:** Authenticated portal for academic committees to modify syllabus descriptions, credit distributions, and offerings directly on the canvas.
-- **Algorithmic Cycle Detection ($O(V + E)$):** Employs Depth-First Search (DFS) with 3-color marking (White, Gray, Black) to intercept and reject circular prerequisite loops before administrative updates commit.
-- **Topological Sort Scheduling:** Kahn’s algorithm computes and verifies valid linear semester sequences across all degree tracks.
+See [`docs/ADMIN_PORTAL_GUIDE.md`](docs/ADMIN_PORTAL_GUIDE.md). Extraction accuracy has not yet been measured on real documents, and staff edits are not yet visible to students.
 
-### 🌐 Industry Roadmaps & AI Career Advisor (Phases 4 & 5)
-- **Crowdsourced Alumni Insights:** Frictionless public submission for graduates to map industry roles, rate course relevance on a 1–5 scale, and share supplemental learning resources (certifications, textbooks, GitHub repositories).
-- **Industry Relevance Heatmap:** Visual canvas overlay shading course nodes based on Bayesian-weighted industry relevance scores.
-- **Graph-Constrained RAG Career Advisor:** Combines `pgvector` semantic syllabus retrieval with NetworkX topological pruning to recommend feasible elective trajectories and portfolio projects without violating prerequisite constraints.
+### Planned, not built
+- Critical path analysis and topological semester scheduling.
+- Alumni feedback, an industry relevance heatmap and a graph-constrained career advisor.
 
 ---
 
@@ -72,65 +64,42 @@ CourseFlow formalizes curriculum planning by treating an academic degree program
 
 | Layer | Technology | Purpose |
 | :--- | :--- | :--- |
-| **Frontend Framework** | React 18+, TypeScript, Vite | Strict mode (`"verbatimModuleSyntax": true`), fast modular HMR. |
-| **Canvas & Graph Engine** | @xyflow/react (React Flow v12) | High-performance interactive node-link viewport and edge routing. |
-| **Styling** | Tailwind CSS v4 | `@tailwindcss/vite` plugin, zero-config CSS-first design system. |
-| **State Management** | Zustand (persist middleware) | Reactive graph state and zero-login local-first persistence via `localStorage`. |
-| **Document Generation** | @react-pdf/renderer | Client-side reactive generation of exportable study plan PDFs. |
-| **Backend API** | Python (FastAPI), Uvicorn | Async high-performance REST API with Pydantic validation and type sync. |
-| **Faculty Authentication** | PyJWT, bcrypt | Stateless JWT sessions and salted password hashes for the faculty admin API only; students never log in. |
-| **Primary Database** | PostgreSQL with pgvector | Unified ACID relational storage, `JSONB` for AST trees, and vector embeddings. |
-| **Graph Mathematics Engine** | NetworkX & TypeScript | In-memory cycle detection, Kahn's topological sort, and critical path analysis. |
-| **Document Ingestion** | pdfplumber, DocTR / Tesseract | Deterministic PDF tabular parsing with OCR fallback for scanned syllabi. |
-| **LLM Extraction** | Gemini API + Instructor | Schema-constrained extraction converting syllabus text to course fields and AST JSON. |
+| **Frontend** | React 19, TypeScript 6, Vite 8 | Strict mode (`"verbatimModuleSyntax": true`). |
+| **Graph** | @xyflow/react (React Flow v12) | Interactive prerequisite graph. |
+| **Styling** | Tailwind CSS v4 | Token-based design system (`design-philosophy.md`). |
+| **State** | Zustand (persist middleware) | Local-first planner state in `localStorage`. |
+| **PDF export** | @react-pdf/renderer | Client-side study plan documents. |
+| **Backend API** | Python, FastAPI, Pydantic v2 | REST API with generated TypeScript types. |
+| **Staff authentication** | PyJWT, bcrypt | Stateless sessions for staff only; students never log in. |
+| **Database** | PostgreSQL 16 (pgvector image), SQLAlchemy, Alembic | Relational storage with `JSONB` prerequisite trees. |
+| **Document ingestion** | pdfplumber, Tesseract | PDF and DOCX parsing with OCR fallback. |
+| **LLM extraction** | Gemini API + Instructor | Schema-constrained course fields and prerequisite rules. |
+| **Tests and linting** | Vitest, pytest, oxlint, ruff | Run locally and in CI. |
 
 ---
 
-## 4. Repository Architecture & Context Slicing
-
-CourseFlow uses an agent-centric, context-sliced directory structure separating the frontend and backend applications cleanly:
+## 4. Repository Layout
 
 ```text
 courseflow/
-├── .github/workflows/ci.yml       # Automated Typecheck, Lint, Test & Build gate
-├── docs/                          # Durable architectural documentation
-│   ├── SYSTEM_STATE.md            # Living status, roadmap and settled decisions
-│   ├── adr/                       # Architectural Decision Records (ADR-001, ADR-002)
-│   └── ARCHITECTURE.md            # Master architecture & technical specification
-├── backend/                       # Python FastAPI Backend Service
+├── .github/workflows/           # ci.yml (quality gate), security.yml (security gate)
+├── docs/                        # SYSTEM_STATE, ARCHITECTURE, DEPLOYMENT, ADMIN_PORTAL_GUIDE, adr/
+├── backend/                     # FastAPI service
 │   ├── CONTEXT.md
-│   ├── app/                       # FastAPI application (main, core/security, api, models, schemas, services)
-│   ├── alembic/                   # Database schema migrations
-│   ├── tests/                     # Pytest suite
-│   ├── scripts/                   # Database seed and startup scripts
-│   └── requirements.txt
-├── frontend/                      # React + TypeScript + Vite Web Application
-│   ├── package.json
-│   ├── vite.config.ts
-│   ├── tsconfig.json
-│   ├── tsconfig.app.json
-│   ├── tsconfig.node.json
-│   └── src/
-│       ├── types/                 # TypeScript contracts (Single Source of Truth)
-│       │   ├── CONTEXT.md
-│       │   └── curriculum.ts      # Course, PrerequisiteRule AST, DegreeProgram
-│       ├── core/                  # Engine, graph math, and global state
-│       │   ├── CONTEXT.md
-│       │   ├── store.ts           # Zustand store (localStorage persistence)
-│       │   ├── layout.ts          # 8-Semester swimlane coordinate calculator
-│       │   └── algorithms/        # AST evaluator, cycle detection, critical path
-│       ├── features/              # Isolated feature slices
-│       │   ├── canvas/            # React Flow canvas, CourseNode, and Swimlanes
-│       │   ├── planner/           # Credit counters, constraints, and PDF export
-│       │   └── drawer/            # Slide-over course details panel
-│       └── data/                  # Verified curriculum seed files
-│           ├── CONTEXT.md
-│           ├── mock_course.json   # Day-1 component development mock
-│           └── programs/          # Standardized JSON curricula for degrees
-├── CLAUDE.md / agents.md          # Operating rules for contributors and coding agents
-├── design-philosophy.md           # UI design system
-├── package.json                   # Root monorepo workspace orchestrator
-└── README.md
+│   ├── app/                     # main, core, api, models, schemas, services
+│   ├── alembic/                 # database migrations
+│   ├── data/programs/           # copy of the catalogs for deployment
+│   ├── scripts/                 # seed, password hash, OpenAPI export, extraction smoke test
+│   └── tests/
+├── frontend/src/                # React application
+│   ├── core/                    # layout, planner store, AST evaluator, API client, routing, theme
+│   ├── data/                    # program catalogs and loader
+│   ├── features/                # canvas, drawer, planner, admin, mis, common
+│   └── types/                   # curriculum.ts (source of truth), api.ts (generated)
+├── scripts/                     # repository invariant and secret checks
+├── CLAUDE.md / agents.md        # operating rules for contributors and coding agents
+├── design-philosophy.md         # UI design system
+└── docker-compose.yml           # database, backend and frontend
 ```
 
 ---
@@ -139,89 +108,80 @@ courseflow/
 
 ### Prerequisites
 
-- **Node.js:** v20.x or higher
-- **npm:** v10.x or higher
-- **Python:** v3.11 or higher
-- **PostgreSQL / Docker**
+- **Node.js** 20 or higher and **npm** 10 or higher
+- **Python** 3.11 or higher
+- **Docker** (or a local PostgreSQL) for the staff features. The student planner needs no database.
 
-### Quickstart: Run Everything (Backend + Frontend)
+### Quickstart
 
 From the project root:
 
 ```powershell
-# 1. Install dependencies
 npm install
-
-# 2. Launch both Backend & Frontend concurrently
-npm start
+pip install -r backend/requirements.txt
+npm start                 # backend on :8000 and frontend on :5173
 ```
 
-- **Frontend Canvas:** Visit `http://localhost:5173`
-- **Backend API Docs:** Visit `http://localhost:8000/docs`
+- **App:** `http://localhost:5173`
+- **API docs:** `http://localhost:8000/docs`
 
-### Running Services Independently
+Or run the whole stack in containers with `docker compose up`.
+
+### Running services independently
 
 ```powershell
-# Run Frontend only (from root or frontend/)
-npm run dev
-
-# Run Backend only (from root or backend/)
-npm run backend
-# or: cd backend && python -m uvicorn app.main:app --reload --port 8000
-
-# Start local PostgreSQL database
-powershell -File backend/scripts/start_db.ps1
-
-# Populate database from JSON curriculum files
-cd backend && python scripts/seed_db.py
+npm run dev               # frontend only
+npm run backend           # backend only
+docker compose up db      # PostgreSQL only
 ```
 
-### Faculty Admin Login
+### Database and staff login
 
-Admin endpoints (`/api/v1/auth/*`, `/api/v1/courses/*`) need a faculty account. There are no default credentials; accounts come from environment variables:
+There are no default credentials; staff accounts come from environment variables.
 
 ```powershell
-# 1. Generate a bcrypt hash (prompts for the password without echoing it)
+# 1. Create the schema and load the catalogs
+cd backend
+python -m alembic upgrade head
+python scripts/seed_db.py
+cd ..
+
+# 2. Generate a bcrypt hash (prompts without echoing the password)
 python backend/scripts/hash_password.py
 
-# 2. Put it in .env (single quotes: bcrypt hashes contain $)
+# 3. Put these in .env (single quotes: bcrypt hashes contain $)
 #    ADMIN_USERNAME=admin
-#    ADMIN_PASSWORD_HASH='<hash from step 1>'
-#    SECRET_KEY=<long random string; the default is refused in production>
-
-# 3. Apply schema migrations (adds courses.updated_at)
-cd backend && python -m alembic upgrade head
-#    A database created earlier by seed_db.py has no alembic_version table: run
-#    `python -m alembic stamp 0001_initial_curriculum_tables` once before `upgrade head`.
+#    ADMIN_PASSWORD_HASH='<hash from step 2>'
+#    SECRET_KEY=<long random string>
 ```
 
-Then `POST /api/v1/auth/login` with `{ "username", "password" }` returns a bearer token (60 minutes). See `docs/adr/ADR-002-faculty-admin-authentication.md`.
+A database created earlier by `seed_db.py` alone has no Alembic version: run `python -m alembic stamp 0001_initial_curriculum_tables` once before `upgrade head`.
 
-### Quality Verification
+Extraction also needs `GEMINI_API_KEY` and `GEMINI_MODEL`. See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
-Before pushing code or opening a Pull Request, verify that all static checks pass:
+### Quality verification
+
+Run these before opening a pull request:
 
 ```powershell
-# Frontend verification
 npm run typecheck
 npm run lint
 npm test
 npm run build
-
-# Backend verification
 python -m ruff check backend/
 python -m pytest backend/tests
+python scripts/check_invariants.py
 ```
 
 ---
 
 ## 6. Roadmap
 
-Live status and the remaining task list are in [`docs/SYSTEM_STATE.md`](docs/SYSTEM_STATE.md); the product scope for later phases is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Live status and remaining work are in [`docs/SYSTEM_STATE.md`](docs/SYSTEM_STATE.md); later phases are described in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-- **Sprint 1 (complete):** zero-login student planner for Computer Engineering and Electrical Engineering, with the semester graph, credit validation, local persistence and PDF export. Docker stack, database schema and CI quality gates.
-- **Sprint 2 (in progress, target 2026-12-31):** faculty admin portal (sign-in, course and prerequisite editing) and the MIS extraction engine (PDF/DOCX upload, Gemini extraction, human review, one-click commit). The backend and extraction pipeline are on `dev`; the prerequisite editor, upload page and review screen are still to land.
-- **Later sprints:** alumni feedback and industry heatmap, graph-constrained career advisor, cohort analytics, advising agent. See `docs/ARCHITECTURE.md`.
+- **Sprint 1 (complete):** zero-login student planner for both programs, Docker stack, database schema and CI.
+- **Sprint 2 (merged; live verification outstanding):** staff portal and syllabus extraction. See [`docs/SPRINT_2_USER_STORIES.md`](docs/SPRINT_2_USER_STORIES.md).
+- **Later sprints:** alumni feedback and industry heatmap, career advisor, cohort analytics, advising agent.
 
 ---
 

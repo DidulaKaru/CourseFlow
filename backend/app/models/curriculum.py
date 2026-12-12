@@ -12,6 +12,7 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -62,6 +63,12 @@ class DegreeProgram(Base):
         back_populates="programs",
         order_by="Course.recommended_semester, Course.code",
     )
+    baskets = relationship(
+        "CreditBasket",
+        back_populates="program",
+        cascade="all, delete-orphan",
+        order_by="CreditBasket.id",
+    )
 
 
 class Course(Base):
@@ -76,7 +83,7 @@ class Course(Base):
     total_credits = Column(Integer, nullable=False)
     duration_semesters = Column(Integer, default=1, nullable=False)
     recommended_semester = Column(Integer, nullable=False, index=True)
-    type = Column(String, nullable=False, doc="CORE, ELECTIVE, LAB, CAPSTONE")
+    type = Column(String, nullable=False, doc="CORE, GENERAL_ELECTIVE, TECHNICAL_ELECTIVE, LAB, CAPSTONE")
 
     # Native JSONB columns for recursive AST tree and arrays
     prerequisite_rule = Column(JSONB_COMPAT, nullable=True, doc="Native AST boolean rule tree")
@@ -146,3 +153,49 @@ class PrerequisiteRule(Base):
 
     # Relationships
     course = relationship("Course", backref=backref("prerequisite_rule_record", uselist=False))
+
+
+# Courses that count toward a basket. A course sits in at most one basket per program; the basket
+# service enforces that, because a course can belong to several programs.
+basket_courses = Table(
+    "basket_courses",
+    Base.metadata,
+    Column(
+        "basket_id",
+        Integer,
+        ForeignKey("credit_baskets.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "course_id",
+        String,
+        ForeignKey("courses.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+)
+
+
+class CreditBasket(Base):
+    """A program's named group of courses with a minimum number of credits to plan from it."""
+
+    __tablename__ = "credit_baskets"
+    __table_args__ = (UniqueConstraint("program_id", "name", name="uq_credit_baskets_program_name"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    program_id = Column(
+        String,
+        ForeignKey("degree_programs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    name = Column(String, nullable=False, doc="Basket name shown to students")
+    required_credits = Column(Integer, nullable=False, doc="Minimum planned credits from the basket's courses")
+    updated_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+    program = relationship("DegreeProgram", back_populates="baskets")
+    courses = relationship("Course", secondary=basket_courses, order_by="Course.code")

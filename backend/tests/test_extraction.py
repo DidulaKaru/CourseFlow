@@ -96,7 +96,7 @@ def review_payload(**overrides: Any) -> dict[str, Any]:
         "description": "Design and test switching converters.",
         "totalCredits": 3,
         "recommendedSemester": 5,
-        "type": "ELECTIVE",
+        "type": "TECHNICAL_ELECTIVE",
         "offeredSemesters": ["FALL"],
         "contactHours": {"lecture": 28, "lab": 14, "tutorial": 0},
         "prerequisiteRule": None,

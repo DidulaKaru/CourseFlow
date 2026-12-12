@@ -301,9 +301,9 @@ describe('Recursive Boolean AST Prerequisite Evaluator (CF-103)', () => {
             helperCourse('CORE_S1', 1, 'CORE', 4),
             helperCourse('LAB_S1', 1, 'LAB', 2),
             helperCourse('CORE_S2', 2, 'CORE', 4),
-            helperCourse('ELEC_S2', 2, 'ELECTIVE', 3),
+            helperCourse('ELEC_S2', 2, 'TECHNICAL_ELECTIVE', 3),
             helperCourse('CORE_S3', 3, 'CORE', 4),
-            helperCourse('ELEC_S3', 3, 'ELECTIVE', 3),
+            helperCourse('ELEC_S3', 3, 'GENERAL_ELECTIVE', 3),
             helperCourse('CORE_S4', 4, 'CORE', 4),
         ];
 

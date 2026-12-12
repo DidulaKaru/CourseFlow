@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { Course, CourseType } from '@/types/curriculum';
+import { isElective } from '@/core/courseTypes';
+import type { Course, CourseType, CreditBasket } from '@/types/curriculum';
 
 // ==========================================
 // 1. Types & State Interfaces
@@ -24,16 +25,36 @@ export interface StudyPlanExport {
     exportedAt: string;
 }
 
+export interface BasketProgress {
+    basketId: number;
+    name: string;
+    requiredCredits: number;
+    plannedCredits: number;
+    isSatisfied: boolean;
+}
+
 export interface GraduationProgress {
     plannedCredits: number;
     coreCredits: number;
     electiveCredits: number;
     requiredCredits: number;
+    /** Planned credits reach the total and every basket requirement. */
     isEligible: boolean;
     percentage: number;
+    baskets: BasketProgress[];
 }
 
-export type FilterCourseType = 'ALL' | CourseType;
+/** 'ELECTIVE' matches both kinds; it predates the general / technical split and may still be persisted. */
+export type FilterCourseType = 'ALL' | 'ELECTIVE' | CourseType;
+const FILTER_COURSE_TYPES: readonly FilterCourseType[] = [
+    'ALL',
+    'ELECTIVE',
+    'CORE',
+    'TECHNICAL_ELECTIVE',
+    'GENERAL_ELECTIVE',
+    'LAB',
+    'CAPSTONE',
+];
 
 export interface PlannerState {
     // Active Degree Program & Multi-Plan Management
@@ -76,7 +97,11 @@ export interface PlannerState {
     // Plan Calculations (Credit Counters & Boundaries)
     getSemesterCredits: (semesterIndex: number, courses: Course[]) => number;
     getTotalPlannedCredits: (courses: Course[]) => number;
-    getGraduationProgress: (courses: Course[], totalRequired?: number) => GraduationProgress;
+    getGraduationProgress: (
+        courses: Course[],
+        totalRequired?: number,
+        baskets?: readonly CreditBasket[]
+    ) => GraduationProgress;
 
     // Reset & Portability Actions (ADR-001)
     resetPlanner: () => void;
@@ -116,7 +141,7 @@ export function calculateSemesterCredits(
 
     for (const course of courses) {
         // Electives only count if selected by the student
-        if (course.type === 'ELECTIVE' && !selectedElectivesSet.has(course.id)) {
+        if (isElective(course) && !selectedElectivesSet.has(course.id)) {
             continue;
         }
 
@@ -148,7 +173,7 @@ export function calculateTotalPlannedCredits(
     let totalCredits = 0;
 
     for (const course of courses) {
-        if (course.type === 'ELECTIVE') {
+        if (isElective(course)) {
             if (selectedElectivesSet.has(course.id)) {
                 totalCredits += course.totalCredits;
             }
@@ -165,17 +190,45 @@ export function calculateTotalPlannedCredits(
  * Calculates granular graduation progress: planned credits, core credits,
  * elective credits, graduation threshold eligibility, and progress percentage.
  */
+/**
+ * Planned credits toward each basket. Mirrors `basket_progress` in backend/app/api/v1/endpoints/plans.py:
+ * only courses the program holds count, and a course is planned when it is fixed or a selected elective.
+ */
+export function calculateBasketProgress(
+    courses: readonly Course[],
+    selectedElectiveIds: readonly string[],
+    baskets: readonly CreditBasket[]
+): BasketProgress[] {
+    const selectedElectivesSet = new Set(selectedElectiveIds);
+    const plannedCredits = new Map(
+        courses
+            .filter((course) => !isElective(course) || selectedElectivesSet.has(course.id))
+            .map((course) => [course.id, course.totalCredits])
+    );
+    return baskets.map((basket) => {
+        const planned = basket.courseIds.reduce((sum, courseId) => sum + (plannedCredits.get(courseId) ?? 0), 0);
+        return {
+            basketId: basket.id,
+            name: basket.name,
+            requiredCredits: basket.requiredCredits,
+            plannedCredits: planned,
+            isSatisfied: planned >= basket.requiredCredits,
+        };
+    });
+}
+
 export function calculateGraduationProgress(
     courses: readonly Course[],
     selectedElectiveIds: readonly string[],
-    totalRequired = 150
+    totalRequired = 150,
+    baskets: readonly CreditBasket[] = []
 ): GraduationProgress {
     const selectedElectivesSet = new Set(selectedElectiveIds);
     let coreCredits = 0;
     let electiveCredits = 0;
 
     for (const course of courses) {
-        if (course.type === 'ELECTIVE') {
+        if (isElective(course)) {
             if (selectedElectivesSet.has(course.id)) {
                 electiveCredits += course.totalCredits;
             }
@@ -186,7 +239,8 @@ export function calculateGraduationProgress(
     }
 
     const plannedCredits = coreCredits + electiveCredits;
-    const isEligible = plannedCredits >= totalRequired;
+    const basketProgress = calculateBasketProgress(courses, selectedElectiveIds, baskets);
+    const isEligible = plannedCredits >= totalRequired && basketProgress.every((basket) => basket.isSatisfied);
     const percentage =
         totalRequired > 0
             ? Math.min(100, Math.max(0, Math.round((plannedCredits / totalRequired) * 100)))
@@ -199,6 +253,7 @@ export function calculateGraduationProgress(
         requiredCredits: totalRequired,
         isEligible,
         percentage,
+        baskets: basketProgress,
     };
 }
 
@@ -497,8 +552,8 @@ export const usePlannerStore = create<PlannerState>()(
             getTotalPlannedCredits: (courses) =>
                 calculateTotalPlannedCredits(courses, get().selectedElectiveIds),
 
-            getGraduationProgress: (courses, totalRequired = 150) =>
-                calculateGraduationProgress(courses, get().selectedElectiveIds, totalRequired),
+            getGraduationProgress: (courses, totalRequired = 150, baskets = []) =>
+                calculateGraduationProgress(courses, get().selectedElectiveIds, totalRequired, baskets),
 
             // Reset & Portability Actions (ADR-001)
             resetPlanner: () =>
@@ -653,9 +708,7 @@ export const usePlannerStore = create<PlannerState>()(
                     selectedElectiveIds: activePlan.selectedElectiveIds,
                     mobileViewMode: state.mobileViewMode === 'list' ? 'list' : 'canvas',
                     searchQuery: typeof state.searchQuery === 'string' ? state.searchQuery : '',
-                    filterType: ['ALL', 'CORE', 'ELECTIVE', 'LAB', 'CAPSTONE'].includes(
-                        state.filterType as string
-                    )
+                    filterType: FILTER_COURSE_TYPES.includes(state.filterType as FilterCourseType)
                         ? (state.filterType as FilterCourseType)
                         : 'ALL',
                 };

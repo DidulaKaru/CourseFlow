@@ -1,10 +1,12 @@
-"""Password hashing, account registry and JWT helpers for faculty admin auth (CF-201).
+"""Password hashing, account registry and JWT helpers for faculty admin auth (CF-201, ADR-003).
 
-Stateless by design: sessions are signed JWTs, accounts come from environment
-configuration, and nothing here touches the database, so student routes stay
-unaffected (ADR-001).
+Sessions are signed JWTs. Accounts come from environment configuration and from the
+``staff_accounts`` table that administrators fill in the portal. Configuration wins on a
+name clash, and the configured accounts keep working when the database is unreachable.
+Student routes never call into this module (ADR-001).
 """
 
+import logging
 import os
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -13,9 +15,14 @@ from typing import Any
 
 import bcrypt
 import jwt
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.config import Settings, settings
+from app.models.accounts import StaffAccountRecord
 from app.schemas.auth import ROLE_PERMISSIONS, AuthenticatedUser, UserRole
+
+logger = logging.getLogger(__name__)
 
 ACCESS_TOKEN_TYPE = "access"
 # bcrypt only reads the first 72 bytes of a password; longer inputs are rejected
@@ -55,7 +62,7 @@ def _timing_decoy_hash() -> str:
 
 
 # ==========================================
-# 2. Account registry (environment-configured)
+# 2. Account registry (configuration, then the portal's staff_accounts table)
 # ==========================================
 
 
@@ -77,7 +84,7 @@ class StaffAccount:
 
 
 def get_staff_accounts() -> dict[str, StaffAccount]:
-    """Build the account registry from settings; accounts without a hash are disabled."""
+    """The configured accounts from settings; accounts without a hash are disabled."""
     candidates = (
         StaffAccount(settings.ADMIN_USERNAME, settings.ADMIN_PASSWORD_HASH, UserRole.ADMIN),
         StaffAccount(settings.REVIEWER_USERNAME, settings.REVIEWER_PASSWORD_HASH, UserRole.FACULTY_REVIEWER),
@@ -89,9 +96,26 @@ def get_staff_accounts() -> dict[str, StaffAccount]:
     return accounts
 
 
-def authenticate_staff(username: str, password: str) -> StaffAccount | None:
+def _portal_account(db: Session, username: str) -> StaffAccount | None:
+    try:
+        record = db.get(StaffAccountRecord, username.strip().lower())
+    except SQLAlchemyError as error:
+        logger.warning("Staff account table unavailable; only configured accounts can sign in: %s", error)
+        db.rollback()
+        return None
+    if record is None or record.role not in UserRole.__members__:
+        return None
+    return StaffAccount(record.username, record.password_hash, UserRole(record.role))
+
+
+def find_staff_account(db: Session, username: str) -> StaffAccount | None:
+    """The account with this username: a configured one first, else one created in the portal."""
+    return get_staff_accounts().get(username) or _portal_account(db, username)
+
+
+def authenticate_staff(db: Session, username: str, password: str) -> StaffAccount | None:
     """Return the matching account when credentials are valid, otherwise None."""
-    account = get_staff_accounts().get(username)
+    account = find_staff_account(db, username)
     if account is None:
         verify_password(password, _timing_decoy_hash())
         return None

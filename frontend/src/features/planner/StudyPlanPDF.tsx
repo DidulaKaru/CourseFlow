@@ -1,4 +1,5 @@
 import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
+import { isElective } from '@/core/courseTypes';
 import type { Course, DegreeProgram } from '@/types/curriculum';
 
 export interface StudyPlanPDFProps {
@@ -323,9 +324,9 @@ export function StudyPlanPDF({
             if (semAllocatedCredits <= 0) continue;
 
             // Include if mandatory or selected elective
-            const isElective = course.type === 'ELECTIVE';
+            const isCourseElective = isElective(course);
             const isSelected = selectedSet.has(course.id);
-            if (isElective && !isSelected) continue;
+            if (isCourseElective && !isSelected) continue;
 
             const isCompleted = completedSet.has(course.id);
             const status: 'Completed' | 'Selected' | 'Planned' = isCompleted

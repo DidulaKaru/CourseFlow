@@ -1,5 +1,7 @@
 # Sprint 2 Implementation Plan: Malsha (Frontend & Documentation Specialist)
 
+> **Changed after planning (1 December 2026): CourseFlow does not use Ollama or a local model.** Extraction calls the Gemini API (`GEMINI_API_KEY`, `GEMINI_MODEL`). Every mention of Ollama, Qwen, Phi, a local SLM or GPU setup below is the original plan, not what was built. See [`docs/SYSTEM_STATE.md`](../docs/SYSTEM_STATE.md).
+
 **Official Project Role:** Frontend & Documentation Specialist  
 **Sprint Window:** November 02, 2026 – November 22, 2026 (3 Weeks)  
 **Sprint Goal:** Deliver an automated Module Information Sheet (MIS) Ingestion & Feature Extraction Engine capable of parsing syllabus PDFs/DOCXs, extracting metadata and prerequisite ASTs using a local Small Language Model (Qwen 2.5 7B via Ollama + Instructor), surfaced via a side-by-side human review screen with 1-click database commit. Deploy authenticated admin in-app module content editor.  

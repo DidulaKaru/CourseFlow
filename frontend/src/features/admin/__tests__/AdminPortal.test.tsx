@@ -169,8 +169,8 @@ describe('AdminPortal (CF-215)', () => {
 
             expect(byTestId('staff-username')?.textContent).toBe('registrar');
             expect(textOf('header [data-testid="staff-role-chip"]')).toEqual(['Administrator']);
-            expect(navLabels('portal-sidebar')).toEqual(['Overview', 'Courses', 'Syllabus uploads']);
-            expect(navLabels('portal-tab-bar')).toEqual(['Overview', 'Courses', 'Syllabus uploads']);
+            expect(navLabels('portal-sidebar')).toEqual(['Overview', 'Courses', 'Baskets', 'Syllabus uploads', 'Accounts']);
+            expect(navLabels('portal-tab-bar')).toEqual(['Overview', 'Courses', 'Baskets', 'Syllabus uploads', 'Accounts']);
             expect(query('[data-testid="portal-sidebar"] a[aria-current="page"]')?.getAttribute('href')).toBe(ADMIN_HASH);
             expect(linkTo(PLANNER_HASH, 'Back to the planner')).toBeDefined();
         });

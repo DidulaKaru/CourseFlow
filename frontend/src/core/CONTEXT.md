@@ -1,53 +1,32 @@
 # Core Graph & State Engine
 
 ## 1. Domain Scope & Invariants
-- **Deterministic Swimlane Layout (`layout.ts` - CF-102):**
-  - **Horizontal Coordinates ($X$):** Strictly fixed by mathematical formula:
-    $$X = (\text{semesterIndex} - 1) \times 280\text{px} + \text{COLUMN\_OFFSET}$$
-    Nodes are never freely moved horizontally across semester boundaries.
-  - **Vertical Coordinates ($Y$):** Dynamically computed per column slot:
-    $$Y = \text{slotIndex} \times (\text{NODE\_HEIGHT} + \text{VERTICAL\_GAP}) + \text{TOP\_PADDING}$$
-  - **Barycentric Ordering:** Employs a layered barycenter heuristic to order courses within each column, minimizing prerequisite edge crossings.
-  - **Multi-Semester Spanning Modules:** Anchored to their start term with `isMultiSemester: true` and horizontal span width offset.
-  - **Edge Generation:** Creates directed prerequisite edges (`source` = prerequisite $\rightarrow$ `target` = dependent) using `smoothstep` routing.
+- **Deterministic layout (`layout.ts`, CF-102):** top-to-bottom.
+  - Semesters stack vertically, each with a header row and its course rows. Courses never cross semester boundaries.
+  - Up to 5 column slots per row (`maxColumns: 5`, node 240×84); extra courses wrap within their semester.
+  - Ordering within a semester: course type, then a barycentre heuristic under the prerequisites, then course code.
+  - Prerequisite edges run from the prerequisite (`source`) to the dependent course (`target`). Co-requisite edges are added too.
+  - `getSemesterXCoordinate`, `getNodeYCoordinate` and `columnWidth: 280` exist only for backward compatibility.
 
-- **Recursive Boolean AST Prerequisite Evaluator (`algorithms/ast_evaluator.ts` - CF-103):**
-  - Evaluates recursive boolean trees against student progress:
-    - `null`: Unconditional pass (`true`).
-    - `COURSE`: Completed set contains `courseId`.
-    - `CREDIT_THRESHOLD`: Total earned credits $\ge \text{minCredits}$.
-    - `AND`: Every child sub-rule evaluates to `true`.
-    - `OR`: At least one child sub-rule evaluates to `true`.
-  - **Prospective Degree Planning Evaluator (`evaluatePlannedPrerequisite`):**
-    - Satisfies mandatory core/lab/capstone modules from strictly earlier semesters.
-    - Satisfies elective modules if selected in planned electives in earlier semesters.
-    - Evaluates `CREDIT_THRESHOLD` strictly against planned credits accumulated prior to the target semester.
-    - Returns diagnostic satisfaction status, missing prerequisite course codes, credit deficit, and student-facing summaries.
-  - Diagnostics: `evaluatePrerequisiteWithDiagnostics` returns satisfaction state, missing course IDs, credit deficits, and human summaries.
-  - Formatting: `formatPrerequisiteRule` converts recursive AST into mathematical boolean logic strings (e.g. `(EC101 AND EC102) OR (EC105 AND ≥ 30 Credits)`).
-  - Progression helpers: `isCourseUnlocked` and `calculateEarnedCredits`.
+- **Prerequisite evaluator (`algorithms/ast_evaluator.ts`, CF-103):** mirrored by `backend/app/core/ast_evaluator.py`; keep them behaviorally identical.
+  - `null` passes. `COURSE` needs the course in the satisfied set, `CREDIT_THRESHOLD` needs `minCredits`, `AND` needs every child, `OR` needs one. Recursion stops past `MAX_AST_RECURSION_DEPTH` (20).
+  - `evaluatePlannedPrerequisite`: mandatory courses from earlier semesters and selected electives count; credit thresholds use credits planned before the target semester.
+  - `evaluatePrerequisiteWithDiagnostics` (missing courses, credit deficit), `formatPrerequisiteRule`, `isCourseUnlocked`, `calculateEarnedCredits`.
+  - `findRuleIssues`: structural validation used by the rule editors (CF-213); shares test cases with the Python `find_rule_issues`.
 
-- **Local-First Multi-Plan State Store (`store.ts` - CF-104):**
-  - Manages global Zustand store with `persist` middleware caching in browser `localStorage` under key `courseflow-local-planner`.
-  - Multi-Plan Architecture (`StudyPlan`):
-    - Stores study plans partitioned by degree program (`plans: Record<string, StudyPlan[]>`), with `activeProgramId` and `activePlanId`.
-    - Actions: `createPlan`, `duplicatePlan`, `renamePlan`, `deletePlan`, `setActivePlan`.
-    - Elective actions: `toggleElective`, `setSelectedElectives`, `isElectiveSelected`.
-    - Program switching with plan isolation (zero data loss across departments).
-  - UI View & Filter State:
-    - `mobileViewMode: 'list' | 'canvas'`
-    - `searchQuery: string`
-    - `filterType: 'ALL' | 'CORE' | 'ELECTIVE' | 'LAB' | 'CAPSTONE'`
-  - Credit Constraints Engine:
-    - `calculateSemesterCredits`: Computes per-semester credit totals accounting for core, selected electives, and multi-semester capstone credit splits across terms.
-    - `calculateTotalPlannedCredits`: Evaluates cumulative planned credits across the full curriculum.
-    - `calculateGraduationProgress` / `getGraduationProgress`: Returns planned credits, core credits, elective credits, required threshold, eligibility, and completion percentage.
-  - Study Plan Portability (ADR-001): `exportPlan` generates formatted JSON with schema version and timestamps; `importPlan` safely rehydrates state with schema migration support.
+- **Planner store (`store.ts`, CF-104):** Zustand with `persist`, key `courseflow-local-planner`, `version: 2`.
+  - Plans are partitioned by program (`plans: Record<programId, StudyPlan[]>`) with `activeProgramId` and `activePlanId`.
+  - Plan actions: `createPlan`, `duplicatePlan`, `renamePlan`, `deletePlan`, `setActivePlan`. Elective actions: `toggleElective`, `setSelectedElectives`, `isElectiveSelected`.
+  - View state: `mobileViewMode: 'list' | 'canvas'`, `filterType`, `searchQuery`, and the transient drawer state.
+  - Credit helpers: `calculateSemesterCredits` (honors `creditDistribution`), `calculateTotalPlannedCredits`, `calculateGraduationProgress`.
+  - `exportPlan` / `importPlan` produce and read JSON (ADR-001). No screen calls them yet.
+  - There is no completed or failed course state; `version: 2` discards it.
 
-- **Algorithms Roadmap (`algorithms/`):**
-  - `ast_evaluator.ts`: Recursive boolean prerequisite AST engine (CF-103 - Implemented).
-  - Cycle detection: DFS 3-coloring algorithm $O(V+E)$.
-  - Longest / critical path analysis ($L(u)$ dynamic programming).
+- **Other modules:**
+  - `api.ts`: backend base URL (`VITE_API_BASE_URL`, else same-origin) and health check.
+  - `devProxy.ts`: Vite proxy target (`VITE_PROXY_TARGET` in Docker).
+  - `hashRoute.ts`: the planner lives at the root; every `#/admin…` address belongs to the staff portal.
+  - `theme.ts`: opt-in dark theme, key `courseflow-theme`.
 
 ## 2. Architectural Rule
-Sub-agents must never alter layout signatures or state contracts without synchronizing `@/types/curriculum.ts`.
+Never alter layout signatures or state contracts without synchronizing `@/types/curriculum.ts`. A change to the persisted store shape needs a version bump and a `migrate()` branch.

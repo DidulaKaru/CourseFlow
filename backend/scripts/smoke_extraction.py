@@ -21,7 +21,6 @@ backend_dir = Path(__file__).resolve().parent.parent
 if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
 
-from app.api.v1.endpoints.programs import load_program_by_id
 from app.core.config import settings
 from app.services.extraction_contract import (
     DOCX_CONTENT_TYPE,
@@ -30,6 +29,7 @@ from app.services.extraction_contract import (
 )
 from app.services.extractor import SyllabusPipeline
 from app.services.llm_client import ChatMessage, GeminiClient, LLMClient, LLMCompletion
+from app.services.program_service import load_catalog_program
 
 CONTENT_TYPES = {".pdf": PDF_CONTENT_TYPE, ".docx": DOCX_CONTENT_TYPE}
 
@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
         return _fail("Only .pdf and .docx documents can be extracted.", 2)
     if not args.document.is_file():
         return _fail(f"No such file: {args.document}", 2)
-    program = load_program_by_id(args.program)
+    program = load_catalog_program(args.program)
     if program is None:
         return _fail(f"Unknown program '{args.program}'. Use computer-eng or electrical-eng.", 2)
 

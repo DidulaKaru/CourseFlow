@@ -9,6 +9,8 @@ export type AppRoute =
     | { name: 'planner' }
     | { name: 'admin-overview' }
     | { name: 'admin-courses' }
+    | { name: 'admin-baskets' }
+    | { name: 'admin-accounts' }
     | { name: 'mis-uploads' }
     | { name: 'mis-review'; jobId: string };
 
@@ -17,6 +19,8 @@ export type AdminRoute = Exclude<AppRoute, { name: 'planner' }>;
 export const PLANNER_HASH = '#/';
 export const ADMIN_HASH = '#/admin';
 export const ADMIN_COURSES_HASH = '#/admin/courses';
+export const ADMIN_BASKETS_HASH = '#/admin/baskets';
+export const ADMIN_ACCOUNTS_HASH = '#/admin/accounts';
 export const MIS_UPLOADS_HASH = '#/admin/uploads';
 export const misReviewHash = (jobId: string) => `${MIS_UPLOADS_HASH}/${encodeURIComponent(jobId)}/review`;
 
@@ -25,6 +29,8 @@ export function parseHashRoute(hash: string): AppRoute {
     if (path !== '/admin' && !path.startsWith('/admin/')) return { name: 'planner' };
 
     if (path === '/admin/courses') return { name: 'admin-courses' };
+    if (path === '/admin/baskets') return { name: 'admin-baskets' };
+    if (path === '/admin/accounts') return { name: 'admin-accounts' };
     if (path === '/admin/uploads') return { name: 'mis-uploads' };
     const review = /^\/admin\/uploads\/([^/]+)\/review$/.exec(path);
     if (review) {

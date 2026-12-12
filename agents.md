@@ -27,7 +27,7 @@ In multi-agent collaborative workflows, regressions occur due to three avoidable
 
 ## 2. Canvas Viewport & Scrolling Invariants (`CF-Canvas-Boundaries`)
 
-The React Flow interactive graph canvas represents an academic curriculum constellation. It must remain intuitive, responsive, and geometrically clamped.
+The React Flow interactive graph canvas shows the curriculum as a prerequisite graph. It must remain intuitive, responsive, and geometrically clamped.
 
 ### The Infinite Scrolling Void Anti-Pattern
 In unconstrained graph viewports, scrolling up with a mouse wheel or trackpad pans the camera infinitely down, sending Semester 1 off the bottom of the screen into outer darkness. Similarly, scrolling down pans the camera infinitely up past Semester 8. **This is completely forbidden in CourseFlow.**
@@ -72,8 +72,8 @@ In unconstrained graph viewports, scrolling up with a mouse wheel or trackpad pa
    - `zoomOnScroll` must remain `false` so vertical trackpad/wheel gestures scroll through semesters naturally rather than triggering chaotic zoom jumps.
 
 6. **Responsive Scaling & Jump Offsets:**
-   - On mobile viewports ($< 640\text{px}$), camera zoom scales dynamically ($\sim 0.25 - 0.28$) with tight horizontal margins ($16\text{px}$) via `getResponsiveViewport(window.innerWidth)`.
-   - `handleJumpToSemester` must include the responsive header offset ($70\text{px}$ desktop, $90\text{px}$ mobile) so jumped semester headers are never hidden behind floating navigation bars.
+   - On mobile viewports ($< 640\text{px}$), camera zoom scales dynamically ($\sim 0.22 - 0.28$, floor $0.15$) with tight horizontal margins ($16\text{px}$) via `getResponsiveViewport(window.innerWidth)`.
+   - Course and header nodes are never draggable (`nodesDraggable={false}`), so a touch scroll that starts on a course pans the map instead of moving the node. The map has no jump-to-semester bar; the semester list view has its own.
 
 ---
 
@@ -84,7 +84,7 @@ The Skyrim perk-constellation theme is **retired**: users found it too hostile. 
 ### Non-negotiables
 - **Phone first:** design at 375px (minimum 320px), then enhance for desktop. Below 768px the semester list is the default view, and course details open in a bottom sheet.
 - **Mobile ergonomics:** touch targets of at least 44px, body text 16px, nothing below 12px, no horizontal scroll, no hover-only affordances, primary actions in the thumb zone with safe-area insets, `min-h-dvh` instead of `h-screen`, and pinch zoom never disabled.
-- **Light and warm:** use the tokens (`bg-canvas`, `bg-surface`, `border-line`, `text-ink*`, `accent*`, status colors). Never put raw hex in classes. Don't use dark backgrounds, glows, neon or gradients.
+- **Light and warm:** use the tokens (`bg-canvas`, `bg-surface`, `border-line`, `text-ink*`, `accent*`, status colors). Never put raw hex in classes. Don't design dark-first, and don't use glows, neon or gradients. The opt-in dark theme only overrides the tokens.
 - **Soft shapes:** `rounded-2xl` cards, `rounded-xl` buttons and inputs, `rounded-full` chips, gentle `shadow-sm`.
 - **States never rely on color alone:** pair color with a Lucide icon and a label. No emoji.
 - **Friendly, specific copy:** a blocked course explains how to unlock it, and errors reassure and offer a way forward.
@@ -95,7 +95,7 @@ The Skyrim perk-constellation theme is **retired**: users found it too hostile. 
 The accent switches on `document.documentElement.dataset.department`: **CE** is teal (`#0F766E`) and **EE** is warm orange (`#C2410C`). Components use only the `accent` / `accent-strong` / `accent-soft` utilities.
 
 ### Migration
-Existing components still carry the legacy theme. `scripts/check_invariants.py` (`ui-migration`) holds **new or changed lines** to the new system, so components migrate as they are touched (see the mapping table in design-philosophy.md section 10).
+The screens have moved to the new system. `scripts/check_invariants.py` (`ui-migration`) holds **new or changed lines** to it, so legacy styling cannot return (see the mapping table in design-philosophy.md section 10).
 
 ---
 
@@ -103,9 +103,9 @@ Existing components still carry the legacy theme. `scripts/check_invariants.py` 
 
 1. **Zero-Login Student Mode (Local-First):**
    - Students do not authenticate.
-   - All planner state (`selectedElectiveIds`, `completedCourseIds`, `failedCourseIds`) persists in `localStorage` via Zustand middleware.
+   - All planner state (study plans per program and their `selectedElectiveIds`) persists in `localStorage` via Zustand middleware.
    - All store updates must support versioned migrations (currently `version: 2`; bump it and add a `migrate()` branch).
-   - Plan portability is handled via JSON import/export.
+   - Plan portability is by JSON import/export (`exportPlan` / `importPlan` in the store; no screen calls them yet).
    - The faculty admin API is the only authenticated surface (ADR-002). Never add an auth dependency to `/programs` or `/plans`, and never send the admin token from student code paths.
 
 2. **Single Database Instance & Clean Migrations:**
@@ -118,7 +118,7 @@ Existing components still carry the legacy theme. `scripts/check_invariants.py` 
    - Spanning courses use a single course entity with a `creditDistribution` array specifying `semesterIndex` and `creditsAllocated`.
 
 4. **Deterministic Graph Layout Mathematics:**
-   - Horizontal coordinates: $X = (\text{semesterIndex} - 1) \times 280\text{px}$ (legacy) or 5-column slot geometry in top-to-bottom layout.
+   - Horizontal coordinates: up to 5 column slots per semester. $X = (\text{semesterIndex} - 1) \times 280\text{px}$ survives only in the backward-compatibility helper `getSemesterXCoordinate`.
    - Vertical coordinates: Semesters are stacked monotonically from top to bottom. Courses never cross semester boundaries.
 
 5. **Prerequisite AST Rule Evaluator:**
@@ -131,7 +131,7 @@ Existing components still carry the legacy theme. `scripts/check_invariants.py` 
    - Always resolve active courses dynamically:
      ```tsx
      const activeProgramId = usePlannerStore((state) => state.activeProgramId);
-     const activeCourses = useMemo(() => getProgramCourses(activeProgramId), [activeProgramId]);
+     const activeCourses = useProgramCourses(activeProgramId); // catalog plus this session's staff edits
      ```
 
 7. **Error Boundaries Everywhere:**
@@ -199,7 +199,7 @@ If ANY command fails:
 - [ ] Have I run `npm test` and `pytest backend/tests` to verify the baseline?
 - [ ] Am I using `@/...` path aliases and `import type { ... }` for all types (`verbatimModuleSyntax`)?
 - [ ] Have I preserved all existing accessibility attributes (`role="article"`, `tabIndex={0}`, `aria-label`)?
-- [ ] Have I preserved razor-sharp $2\text{px}$ geometry and dark translucent glass aesthetic?
+- [ ] Does any UI change follow `design-philosophy.md` (light, mobile-first, tokens only)?
 - [ ] Is canvas scrolling clamped via `translateExtent` with no infinite void?
 - [ ] Does dynamic catalog resolution adapt to the active degree program?
 - [ ] Have I written an automated regression test in `__tests__/` for the fix?
