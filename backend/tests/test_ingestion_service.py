@@ -56,7 +56,7 @@ def review(**overrides: Any) -> ExtractionCommitRequest:
         "title": "Power Electronics Studio",
         "totalCredits": 3,
         "recommendedSemester": 5,
-        "type": "ELECTIVE",
+        "type": "TECHNICAL_ELECTIVE",
         "offeredSemesters": ["FALL"],
         "contactHours": {"lecture": 28, "lab": 14, "tutorial": 0},
         "prerequisiteRule": {"type": "COURSE", "courseId": "EE2201"},

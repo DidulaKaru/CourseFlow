@@ -50,14 +50,16 @@ frontend/src/
   core/store.ts                Zustand planner store, persisted as "courseflow-local-planner"
   core/algorithms/ast_evaluator.ts   prerequisite AST evaluator (depth guard > 20)
   core/api.ts                  backend client (VITE_API_BASE_URL, else same-origin /api)
+  core/programCatalog.ts       live program from GET /api/programs/{id} (zod-validated); useProgram falls back to the bundled catalog
+  core/courseTypes.ts          COURSE_TYPES, labels, isElective (technical and general electives)
   core/hashRoute.ts, theme.ts  `#/admin…` staff portal routes; opt-in dark theme
   data/mockCourses.ts          program loader: PROGRAMS, AVAILABLE_PROGRAMS, getProgram, getProgramCourses
-  data/programs/*.json         curriculum catalogs (source of truth for the UI)
+  data/programs/*.json         curriculum catalogs: database seed data and the offline fallback (ADR-003)
   features/canvas/             CurriculumCanvas.tsx, CourseNode, SwimlaneHeader, TopNav, selectors, SemesterFeed (mobile list)
   features/canvas/utils/       viewport.ts (translateExtent, responsive viewport), graphHighlight.ts
   features/drawer/             ModuleDetailsDrawer
   features/planner/            StudyPlanPDF, ExportPdfButton
-  features/admin/              staff portal, sign-in session store, course and prerequisite editors
+  features/admin/              staff portal, sign-in session store, course and prerequisite editors, baskets and accounts pages
   features/mis/                syllabus upload queue and extraction review
   features/common/             ErrorBoundary, ThemeToggle, shared hooks and course status
   types/curriculum.ts          canonical TS domain types; types/api.ts is generated
@@ -67,15 +69,19 @@ backend/app/
   api/v1/endpoints/            programs.py (GET /programs, /programs/{id}), plans.py (POST /plans/validate) are PUBLIC;
                                auth.py (/auth/login, /refresh, /me),
                                courses.py (reads, create/update, prerequisites, credit distribution; ADMIN only),
-                               extraction.py (upload, job list/status/document, commit; StaffUser)
+                               extraction.py (upload, job list/status/document, commit; StaffUser),
+                               baskets.py (credit basket CRUD; ADMIN only), accounts.py (staff accounts; ADMIN only),
+                               catalog.py (program reset, add an existing course to a program; ADMIN only)
   core/ast_evaluator.py        Python mirror of the TS evaluator
-  core/security.py             bcrypt hashing, env-configured staff accounts, JWT issue/verify
+  core/security.py             bcrypt hashing, staff account lookup (env first, then staff_accounts), JWT issue/verify
+  services/program_service.py  student program reads from PostgreSQL, JSON catalog fallback
+  services/basket_service.py, account_service.py   basket and portal-account rules
   services/course_service.py   admin course rules + transactions (check_distribution is shared with CF-203/CF-235)
   services/extraction_service.py  MIS job lifecycle; ExtractionPipeline seam (get_extraction_pipeline)
   services/                    parser, OCR, Gemini client, extractor, AST synthesizer, ingestion
   core/config.py               settings; DATA_PROGRAMS_DIR resolves backend/data → frontend/src/data → container path
   schemas/                     Pydantic DTOs, camelCase aliases (to_camel) mirroring types/curriculum.ts 1:1
-  models/, alembic/            SQLAlchemy models and migrations (0001 initial, 0002 courses.updated_at, 0003 extraction_jobs, 0004 job document)
+  models/, alembic/            SQLAlchemy models and migrations (0001 initial, 0002 courses.updated_at, 0003 extraction_jobs, 0004 job document, 0005 baskets, staff_accounts and the GE/TE split)
 backend/data/programs/*.json   copy of the frontend catalogs (used by serverless deploys)
 ```
 
@@ -88,9 +94,9 @@ Each slice has a `CONTEXT.md` with deeper detail.
 **Canvas camera (`CurriculumCanvas.tsx`):**
 - `<ReactFlow>` always gets a finite `translateExtent = useMemo(() => calculateCanvasTranslateExtent(layout), [layout])`. Never remove it and never make it infinite. The defaults in `viewport.ts` are top 100, bottom 200 and horizontal 120 px of padding. `minY` is floored just above Semester 1 and `maxY` is ceiled just below the last semester.
 - The canvas keeps `panOnScroll`, `panOnScrollMode={PanOnScrollMode.Vertical}`, `zoomOnScroll={false}`, `zoomOnPinch` and `panOnDrag`.
-- Mobile (< 640px) uses `getResponsiveViewport(window.innerWidth)`: zoom of about 0.22–0.28 (floor 0.15) and 16px margins. `handleJumpToSemester` offsets for the header: 85px at 1280px and wider, 95px from 640px, 110px on phones.
+- Mobile (< 640px) uses `getResponsiveViewport(window.innerWidth)`: zoom of about 0.22–0.28 (floor 0.15) and 16px margins. Nodes are never draggable (`nodesDraggable={false}`), so a touch drag that starts on a course pans the map.
 
-**Layout.** It is deterministic and runs top-to-bottom. Semesters stack vertically, and courses fill up to 5 column slots (`maxColumns: 5`, node 240×110). The 280px `columnWidth` and `getSemesterXCoordinate` are only kept for backward compatibility. Courses never cross semester boundaries. Declare `nodeTypes` outside render. On `CourseNode`, the top (visible) and left (hidden) handles are targets, and the bottom (visible) and right (hidden) handles are sources.
+**Layout.** It is deterministic and runs top-to-bottom. Semesters stack vertically, and courses fill up to 5 column slots (`maxColumns: 5`, node 240×84). The 280px `columnWidth` and `getSemesterXCoordinate` are only kept for backward compatibility. Courses never cross semester boundaries. Declare `nodeTypes` outside render. On `CourseNode`, the top (visible) and left (hidden) handles are targets, and the bottom (visible) and right (hidden) handles are sources.
 
 **Data and domain:**
 - Never import `mockCourses` (CE-only) in UI components; it is only for tests. Resolve the catalog from the active program:
@@ -98,15 +104,16 @@ Each slice has a `CONTEXT.md` with deeper detail.
   (`features/admin/store/catalogEditsStore.ts`: `getProgramCourses` plus this session's staff edits).
 - A multi-semester course is a single entity with a `creditDistribution: [{ semesterIndex, creditsAllocated }]`. Never create split codes like `CE4001_A`/`_B`.
 - Prerequisite AST node types are `AND`, `OR`, `COURSE` and `CREDIT_THRESHOLD` (with `minCredits >= 0`). Both evaluators stop at `depth > 20`. Keep the TS and Python evaluators behaviorally identical.
-- Never edit course codes, titles or credits. They are official catalog data.
-- **The program JSON exists in two places**: `frontend/src/data/programs/` and `backend/data/programs/`. They are currently byte-identical. Change both together, or the deployed backend will drift from the UI.
+- Never hand-edit course codes, titles or credits in the catalog JSON. The database is the source of truth (ADR-003): staff change the curriculum in the portal, and `backend/scripts/export_catalog.py` writes it back into both JSON files for a human-approved `data(...)` PR (`CF_ALLOW_CATALOG_EDIT=1`). The JSON shipped today is mock data that will be replaced this way.
+- Course types are `CORE`, `TECHNICAL_ELECTIVE`, `GENERAL_ELECTIVE`, `LAB` and `CAPSTONE`. Use `isElective` (TS) / `is_elective` (Python), never a comparison with one elective type. A credit basket belongs to one program, and a course counts toward at most one basket. Graduation needs the credit total and every basket; `calculateBasketProgress` and `basket_progress` must agree (ADR-003).
+- **The program JSON exists in two places**: `frontend/src/data/programs/` and `backend/data/programs/`. They are currently byte-identical. Change both together, or the deployed backend will drift from the UI. They seed the database (`seed_db.py`) and are the fallback when it is unreachable.
 - If you change the schema, update `types/curriculum.ts`, the Pydantic schemas and the generated `api.ts` together.
 
 **State.** Students never authenticate. The store persists under `courseflow-local-planner`. It is **at `version: 2`**. Any change to the persisted shape needs a version bump and a `migrate()` branch that upgrades older states. Plans are partitioned by program (`plans: Record<programId, StudyPlan[]>`). The store has JSON `exportPlan` / `importPlan` for moving plans between devices, but no screen calls them yet.
 
 **Backend.** There is exactly one PostgreSQL instance. Keep foreign-key integrity (for example `alumni_ratings.course_id → courses.id`). Make schema changes with Alembic migrations, chained onto a single head.
 
-**Faculty admin API (Sprint 2).** Only admin routes are authenticated (ADR-002); `/programs` and `/plans` stay public. Accounts come from env vars with bcrypt hashes and there are no default credentials. Use the `AdminUser` / `StaffUser` guards; the role comes from configuration, not the token. Course codes are immutable and catalog-unique; credits are 1 to 12; a credit distribution sums to `totalCredits`. Extraction job states are `PENDING`, `PROCESSING`, `EXTRACTED`, `COMMITTED`, `FAILED`. Backend DB tests use in-memory SQLite through the `db_client`, `admin_headers` and `reviewer_headers` fixtures in `backend/tests/conftest.py`. Student-facing reads still come from the bundled JSON catalogs, not PostgreSQL.
+**Faculty admin API (Sprint 2).** Only admin routes are authenticated (ADR-002); `/programs` and `/plans` stay public. Accounts come from env vars with bcrypt hashes, plus accounts administrators add in the portal (`staff_accounts`, ADR-003); env accounts win a name clash and can't be removed from the portal. There are no default credentials. Use the `AdminUser` / `StaffUser` guards; the role comes from the account record (env or `staff_accounts`), never the token. Course codes are immutable and catalog-unique; credits are 1 to 12; a credit distribution sums to `totalCredits`. Extraction job states are `PENDING`, `PROCESSING`, `EXTRACTED`, `COMMITTED`, `FAILED`. Backend DB tests use in-memory SQLite through the `db_client`, `admin_headers` and `reviewer_headers` fixtures in `backend/tests/conftest.py`. Student-facing reads (`/programs`) come from PostgreSQL and fall back to the bundled JSON when a program is missing or the database is unreachable (ADR-003). Tests never reach a real database: an autouse fixture overrides `get_db` with empty SQLite.
 
 **Resilience.** Both the app root and the canvas are wrapped in `<ErrorBoundary>`. Keep them that way.
 

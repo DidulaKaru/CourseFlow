@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { CircleAlert, Loader2, Lock, Plus, Trash2, X } from 'lucide-react';
+import { COURSE_TYPES, COURSE_TYPE_LABELS } from '@/core/courseTypes';
 import { usePlannerStore } from '@/core/store';
 import { saveCourse } from '@/features/admin/api/courses';
 import { useModalDialog } from '@/features/admin/hooks/useModalDialog';
 import { hasPermission, useAuthStore } from '@/features/admin/store/authStore';
 import { useCatalogEditsStore, useProgramCourses } from '@/features/admin/store/catalogEditsStore';
 import {
-    COURSE_TYPES,
-    COURSE_TYPE_LABELS,
     MAX_CREDITS,
     MIN_CREDITS,
     SEMESTER_COUNT,

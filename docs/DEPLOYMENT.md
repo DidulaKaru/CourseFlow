@@ -35,7 +35,7 @@ Neon provides 0.5 GiB of storage, autoscaling compute, and native connection poo
    ```
 
 ### Step 3: Create the Schema and Seed Data
-Schema changes ship as Alembic revisions (`0001_initial_curriculum_tables` through `0004_extraction_job_document`). From your local terminal, point `DATABASE_URL` at your Neon database:
+Schema changes ship as Alembic revisions (`0001_initial_curriculum_tables` through `0005_baskets_accounts_elective_types`). From your local terminal, point `DATABASE_URL` at your Neon database:
 
 ```powershell
 $env:DATABASE_URL="postgresql://neondb_owner:npg_password@ep-cool-fog-12345678-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require"
@@ -46,7 +46,7 @@ python -m alembic upgrade head
 python scripts/seed_db.py
 ```
 
-The seeder is idempotent and loads the Computer Engineering and Electrical Engineering curricula.
+The seeder is insert-only: it adds the Computer Engineering and Electrical Engineering programs, courses and baskets the database doesn't hold yet, and never changes existing rows. Re-running it is safe and won't undo staff edits or committed syllabi.
 
 For a database created before Alembic was used (by `seed_db.py` alone, so it has no `alembic_version` table), mark it as being at the initial revision once, then upgrade:
 
@@ -56,6 +56,25 @@ python -m alembic upgrade head
 ```
 
 Without the `stamp` step, `upgrade head` fails on such a database with "table already exists". Run `python -m alembic current` to confirm the database is at `head`, and re-run `upgrade head` after every release that adds a revision.
+
+### Replacing the mock catalog with the official one
+
+The catalog the app ships with is mock data. Do this once per program, before announcing the app to students (they see an empty program while it is being refilled):
+
+1. In the staff portal, open **Courses**, choose the program and use **Start … over** (type the program ID to confirm).
+2. Upload each official syllabus under **Syllabus uploads**, review it and commit it to that program.
+3. For a course both programs teach, commit its syllabus into one program, then add it to the other with **Add a course from another program**.
+4. Recreate the credit baskets on **Baskets**.
+5. When both programs are complete, write the database back into the bundled catalogs so the offline fallback and seed data are real:
+
+   ```powershell
+   cd backend
+   python scripts/export_catalog.py
+   cd ..
+   python scripts/check_invariants.py --only catalog,catalog-immutable
+   ```
+
+   Commit the two changed JSON pairs as a `data(...)` PR; it needs a human approval (`CF_ALLOW_CATALOG_EDIT=1`) because catalog facts change.
 
 ---
 
@@ -176,7 +195,8 @@ Once both services are deployed:
 6. Download the plan as a PDF and open it.
 7. Staff portal check: open `/#/admin`, sign in and confirm the overview loads (see `ADMIN_PORTAL_GUIDE.md`).
 8. Faculty API check: `POST /api/v1/auth/login` with the admin credentials returns an `accessToken`; `GET /api/v1/auth/me` with `Authorization: Bearer <token>` returns the admin identity; the same call without a token returns 401. `GET /api/programs` must still work with no token.
-9. Course edits are saved to PostgreSQL, but the student canvas currently loads the bundled catalog files, so edits do not appear for students until the read path moves to the database (see `docs/SYSTEM_STATE.md`, section 4).
+9. Live curriculum check: `GET /api/programs/computer-eng` returns `baskets` and courses typed `TECHNICAL_ELECTIVE` / `GENERAL_ELECTIVE`. Edit a course title in the portal, reload the planner, and confirm students see it (ADR-003). If the database is unreachable the API falls back to the bundled catalogs after a 5-second connect timeout, so a planner that never shows portal edits usually means `DATABASE_URL` is wrong or the database isn't migrated.
+10. Accounts check: on **Accounts**, add a lecturer, sign in as them in a private window, then remove the account and confirm their session ends.
 
 ---
 

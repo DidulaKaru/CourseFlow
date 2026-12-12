@@ -26,7 +26,7 @@ describe('ModuleDetailsDrawer Component (CF-113)', () => {
         durationSemesters: 1,
         recommendedSemester: 7,
         creditDistribution: [{ semesterIndex: 7, creditsAllocated: 3 }],
-        type: 'ELECTIVE',
+        type: 'TECHNICAL_ELECTIVE',
         prerequisiteRule: {
             type: 'COURSE',
             courseId: 'CO2001',
@@ -99,8 +99,8 @@ describe('ModuleDetailsDrawer Component (CF-113)', () => {
         expect(container.textContent).toContain('Machine Learning');
         expect(container.textContent).toContain('3 Credits');
         expect(container.textContent).toContain('Supervised, unsupervised, and deep learning architectures.');
-        expect(container.textContent).toContain('Elective');
-        expect(container.querySelector('[data-testid="drawer-mandatory-badge"]')?.textContent).toBe('Elective');
+        expect(container.textContent).toContain('Technical elective');
+        expect(container.querySelector('[data-testid="drawer-mandatory-badge"]')?.textContent).toBe('Technical elective');
 
         act(() => {
             root.unmount();

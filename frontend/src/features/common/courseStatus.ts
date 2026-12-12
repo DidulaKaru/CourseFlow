@@ -1,4 +1,5 @@
 import { evaluatePlannedPrerequisite } from '@/core/algorithms/ast_evaluator';
+import { isElective } from '@/core/courseTypes';
 import { extractPrerequisiteCourseIds } from '@/core/layout';
 import type { Course } from '@/types/curriculum';
 
@@ -30,7 +31,7 @@ export function getCourseState(
             creditDeficit: evaluation.creditDeficit,
         };
     }
-    if (course.type === 'ELECTIVE' && selectedElectiveIds.includes(course.id)) {
+    if (isElective(course) && selectedElectiveIds.includes(course.id)) {
         return { kind: 'planned' };
     }
     return { kind: 'available' };

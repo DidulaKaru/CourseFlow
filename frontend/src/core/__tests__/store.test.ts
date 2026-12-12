@@ -255,7 +255,7 @@ describe('Local-First Multi-Plan Zustand Store (Step 1 & Step 2)', () => {
         const sampleCourses: Course[] = [
             createCourse('CORE1', 1, { totalCredits: 3 }),
             createCourse('CORE2', 1, { totalCredits: 4 }),
-            createCourse('ELEC1', 1, { totalCredits: 3, type: 'ELECTIVE' }),
+            createCourse('ELEC1', 1, { totalCredits: 3, type: 'TECHNICAL_ELECTIVE' }),
             createCourse('CORE_S2', 2, { totalCredits: 3 }),
             // Multi-semester 6-credit capstone spanning Semesters 7 & 8
             createCourse('CAPSTONE', 7, {

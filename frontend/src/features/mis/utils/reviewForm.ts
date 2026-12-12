@@ -1,6 +1,6 @@
 import type { RuleIssue } from '@/core/algorithms/ast_evaluator';
+import { COURSE_TYPES } from '@/core/courseTypes';
 import {
-    COURSE_TYPES,
     SEMESTER_TERMS,
     buildCourseUpdate,
     mapValidationDetail,

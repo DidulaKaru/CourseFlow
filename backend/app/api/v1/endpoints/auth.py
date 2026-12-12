@@ -2,12 +2,12 @@
 
 from fastapi import APIRouter, HTTPException, Response, status
 
-from app.api.deps import CurrentUser
+from app.api.deps import CurrentUser, DbSession
 from app.core.security import (
     StaffAccount,
     authenticate_staff,
     create_access_token,
-    get_staff_accounts,
+    find_staff_account,
 )
 from app.schemas.auth import AuthenticatedUser, LoginRequest, TokenResponse
 
@@ -27,9 +27,9 @@ def _issue_token(account: StaffAccount, response: Response) -> TokenResponse:
     summary="Faculty Login",
     description="Exchange faculty credentials for a JWT bearer token.",
 )
-def login(payload: LoginRequest, response: Response) -> TokenResponse:
+def login(payload: LoginRequest, response: Response, db: DbSession) -> TokenResponse:
     """Authenticate a faculty account and issue an access token."""
-    account = authenticate_staff(payload.username, payload.password)
+    account = authenticate_staff(db, payload.username, payload.password)
     if account is None:
         # One message for unknown user, wrong password and disabled account.
         raise HTTPException(
@@ -46,9 +46,11 @@ def login(payload: LoginRequest, response: Response) -> TokenResponse:
     summary="Refresh Session",
     description="Exchange a still-valid bearer token for a fresh one with a new expiry.",
 )
-def refresh(response: Response, user: CurrentUser) -> TokenResponse:
+def refresh(response: Response, user: CurrentUser, db: DbSession) -> TokenResponse:
     """Extend an active session. Expired tokens must log in again."""
-    account = get_staff_accounts()[user.username]
+    account = find_staff_account(db, user.username)
+    if account is None:  # Deleted between the guard and here.
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token.")
     return _issue_token(account, response)
 
 

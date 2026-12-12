@@ -28,7 +28,7 @@ export type PrerequisiteRule =
 // 2. Course & Multi-Semester Credit Modeling
 // ==========================================
 
-export type CourseType = 'CORE' | 'ELECTIVE' | 'LAB' | 'CAPSTONE';
+export type CourseType = 'CORE' | 'GENERAL_ELECTIVE' | 'TECHNICAL_ELECTIVE' | 'LAB' | 'CAPSTONE';
 export type SemesterTerm = 'FALL' | 'SPRING' | 'BOTH';
 
 export interface ContactHours {
@@ -63,6 +63,14 @@ export interface Course {
 // 3. Degree Program Container
 // ==========================================
 
+/** Courses a student must plan at least `requiredCredits` from. A course sits in at most one basket per program. */
+export interface CreditBasket {
+    id: number;
+    name: string;
+    requiredCredits: number;
+    courseIds: string[];
+}
+
 export interface DegreeProgram {
     id: string; // e.g., "computer-eng"
     name: string; // "Computer Engineering"
@@ -71,5 +79,6 @@ export interface DegreeProgram {
     minCreditsPerSemester: number; // 18
     maxCreditsPerSemester: number; // 24
     semestersCount: number; // 8
+    baskets: CreditBasket[];
     courses: Course[];
 }

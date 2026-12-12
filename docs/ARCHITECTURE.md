@@ -136,12 +136,12 @@ To generalize CourseFlow beyond engineering to any degree program (including Maj
 * Verification checks that $\text{total credits} \ge 150$, each bucket meets its minimum credit threshold, and the selected sub-graph is acyclic.
 
 ### 4.5 Faculty Admin Authentication & Course Administration
-1. **Faculty-only authentication (ADR-002):** `POST /api/v1/auth/login` exchanges credentials for a signed JWT (HS256, 60-minute expiry); `POST /auth/refresh` extends a still-valid session; `GET /auth/me` returns `{ username, role, permissions }`. Accounts are configured through environment variables (`ADMIN_*`, `REVIEWER_*`) with bcrypt hashes, there are no default credentials and no users table.
+1. **Faculty-only authentication (ADR-002):** `POST /api/v1/auth/login` exchanges credentials for a signed JWT (HS256, 60-minute expiry); `POST /auth/refresh` extends a still-valid session; `GET /auth/me` returns `{ username, role, permissions }`. Accounts come from environment variables (`ADMIN_*`, `REVIEWER_*`) and from the `staff_accounts` table that administrators manage through `/api/v1/accounts` (ADR-003); all use bcrypt hashes, environment accounts take precedence, and there are no default credentials.
 2. **Roles and guards:** `ADMIN` can edit courses and prerequisites; `FACULTY_REVIEWER` can upload, review and commit extractions. Routes declare `AdminUser` / `StaffUser` dependencies (`app/api/deps.py`): missing or invalid token returns 401, wrong role returns 403. The role is always read from configuration, never trusted from the token. Student routes (`/programs`, `/plans`) have no guard.
 3. **Course administration API:** `GET /api/v1/courses` and `/{id}`, `POST /api/v1/courses`, `PUT` and `PATCH /api/v1/courses/{id}`, `PUT` / `DELETE .../prerequisites` and `PUT .../credit-distribution` return `{ success: true, data: AdminCourse }` (`AdminCourse` is `Course` plus `updatedAt`). Rules live in `app/services/course_service.py`: credits 1 to 12, semester 1 to 8 and within the owning programs' semester count, immutable catalog-unique course codes, valid corequisites, and credit distributions that sum to `totalCredits` and run consecutively from the start semester. Each request is one transaction and bumps `courses.updated_at`.
 4. **Extraction job lifecycle:** `PENDING` -> `PROCESSING` -> `EXTRACTED` -> `COMMITTED`, or `FAILED`.
 5. **Staff portal:** the frontend serves it under `#/admin` (`features/admin`, `features/mis`); see `ADMIN_PORTAL_GUIDE.md`.
-6. **Current limitation:** student-facing reads still use the bundled JSON catalogs, so edits stored in PostgreSQL are not yet visible to students.
+6. **Live curriculum (ADR-003):** `GET /programs` reads programs, courses and credit baskets from PostgreSQL (`app/services/program_service.py`) and falls back to the bundled JSON catalogs when a program is missing or the database is unreachable. Administrators manage baskets through `/api/v1/baskets` (`app/services/basket_service.py`): one basket per course per program, required credits no more than the basket's courses add up to. `POST /plans/validate` and the frontend's `calculateGraduationProgress` both require every basket to be met.
 
 ---
 
@@ -172,7 +172,7 @@ export type PrerequisiteRule =
   | LogicalRuleNode;
 
 // 2. Course & Multi-Semester Credit Modeling
-export type CourseType = 'CORE' | 'ELECTIVE' | 'LAB' | 'CAPSTONE';
+export type CourseType = 'CORE' | 'TECHNICAL_ELECTIVE' | 'GENERAL_ELECTIVE' | 'LAB' | 'CAPSTONE';
 export type SemesterTerm = 'FALL' | 'SPRING' | 'BOTH';
 
 export interface ContactHours {

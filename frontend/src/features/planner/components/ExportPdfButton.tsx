@@ -3,7 +3,7 @@ import { PDFDownloadLink } from '@react-pdf/renderer';
 import { Download } from 'lucide-react';
 
 import { usePlannerStore } from '@/core/store';
-import { getProgram } from '@/data/mockCourses';
+import { useProgram } from '@/core/programCatalog';
 import { StudyPlanPDF } from '@/features/planner/StudyPlanPDF';
 import { getPdfFileName } from '@/features/planner/utils/pdfFilename';
 import { useProgramCourses } from '@/features/admin/store/catalogEditsStore';
@@ -45,7 +45,8 @@ export const ExportPdfButton = memo(function ExportPdfButton({
     const plans = usePlannerStore((state) => state.plans);
     const activePlan = plans[activeProgramId]?.find((p) => p.id === activePlanId);
 
-    const activeProgram = injectedProgram ?? getProgram(activeProgramId);
+    const liveProgram = useProgram(activeProgramId);
+    const activeProgram = injectedProgram ?? liveProgram;
     const activeCourses = useProgramCourses(activeProgram.id);
 
     const dynamicFileName = useMemo(() => {

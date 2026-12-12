@@ -3,7 +3,7 @@
 ## 1. Domain Scope & Invariants
 - **Deterministic layout (`layout.ts`, CF-102):** top-to-bottom.
   - Semesters stack vertically, each with a header row and its course rows. Courses never cross semester boundaries.
-  - Up to 5 column slots per row (`maxColumns: 5`, node 240×110); extra courses wrap within their semester.
+  - Up to 5 column slots per row (`maxColumns: 5`, node 240×84); extra courses wrap within their semester.
   - Ordering within a semester: course type, then a barycentre heuristic under the prerequisites, then course code.
   - Prerequisite edges run from the prerequisite (`source`) to the dependent course (`target`). Co-requisite edges are added too.
   - `getSemesterXCoordinate`, `getNodeYCoordinate` and `columnWidth: 280` exist only for backward compatibility.

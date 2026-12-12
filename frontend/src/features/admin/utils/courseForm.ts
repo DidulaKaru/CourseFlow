@@ -13,13 +13,6 @@ const MAX_DESCRIPTION_LENGTH = 10_000;
 const MAX_OBJECTIVES = 50;
 const MAX_OBJECTIVE_LENGTH = 1_000;
 
-export const COURSE_TYPES: readonly CourseType[] = ['CORE', 'ELECTIVE', 'LAB', 'CAPSTONE'];
-export const COURSE_TYPE_LABELS: Record<CourseType, string> = {
-    CORE: 'Core',
-    ELECTIVE: 'Elective',
-    LAB: 'Lab',
-    CAPSTONE: 'Capstone',
-};
 export const SEMESTER_TERMS: readonly SemesterTerm[] = ['FALL', 'SPRING', 'BOTH'];
 
 /** Form state. Numbers stay strings so a field can be empty while the user types. */

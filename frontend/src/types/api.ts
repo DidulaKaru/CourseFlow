@@ -104,6 +104,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Staff Accounts
+         * @description Every account that can sign in: configured ones first, then those created in the portal.
+         */
+        get: operations["list_accounts_api_accounts_get"];
+        put?: never;
+        /**
+         * Create Staff Account
+         * @description Create an administrator or lecturer account with a username and a password of 12 or more characters.
+         */
+        post: operations["create_account_api_accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Staff Account
+         * @description Remove a portal account; its sessions stop working at once. Configured accounts are refused.
+         */
+        delete: operations["delete_account_api_accounts__username__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/courses": {
         parameters: {
             query?: never;
@@ -193,6 +237,94 @@ export interface paths {
          * @description The request body is an array of {semesterIndex, creditsAllocated}: exactly one entry per semester the course spans, starting at its recommended semester, summing to its totalCredits.
          */
         put: operations["replace_credit_distribution_api_courses__course_id__credit_distribution_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/baskets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Credit Baskets
+         * @description A program's credit baskets as stored in the database, oldest first.
+         */
+        get: operations["list_baskets_api_baskets_get"];
+        put?: never;
+        /**
+         * Create Credit Basket
+         * @description Create a basket in a program. Every course must belong to the program and to no other basket of it, and the courses must add up to at least requiredCredits.
+         */
+        post: operations["create_basket_api_baskets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/baskets/{basket_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Credit Basket
+         * @description Replace a basket's name, credit requirement and courses under the same rules as creation.
+         */
+        put: operations["replace_basket_api_baskets__basket_id__put"];
+        post?: never;
+        /**
+         * Delete Credit Basket
+         * @description Remove a basket. Its courses stay in the catalog.
+         */
+        delete: operations["delete_basket_api_baskets__basket_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/{program_id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset a Program's Curriculum
+         * @description Removes every course and credit basket from the program in one transaction, so the real catalog can be committed in its place. Courses that another program also holds are only detached. Requires the program ID as confirmation, and is refused with 409 while another program still requires a course it would delete.
+         */
+        post: operations["reset_program_api_catalog__program_id__reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/{program_id}/courses/{course_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add an Existing Course to a Program
+         * @description Makes a course already in the catalog part of this program too. The course stays one shared record, so later edits apply to every program that holds it.
+         */
+        put: operations["add_course_to_program_api_catalog__program_id__courses__course_id__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -309,7 +441,7 @@ export interface paths {
         };
         /**
          * List Degree Programs
-         * @description Retrieve high-level summaries for all available engineering degree programs.
+         * @description High-level summaries of every degree program (database first, then the bundled catalogs).
          */
         get: operations["list_programs_api_programs_get"];
         put?: never;
@@ -329,7 +461,7 @@ export interface paths {
         };
         /**
          * Get Degree Program by ID
-         * @description Retrieve the complete 8-semester curriculum dependency graph for a specific program.
+         * @description The complete curriculum for one program, including credit baskets, as stored in the database. Falls back to the bundled catalog when the database does not hold the program or cannot be reached.
          */
         get: operations["get_program_api_programs__program_id__get"];
         put?: never;
@@ -415,6 +547,50 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Staff Accounts
+         * @description Every account that can sign in: configured ones first, then those created in the portal.
+         */
+        get: operations["list_accounts_api_v1_accounts_get"];
+        put?: never;
+        /**
+         * Create Staff Account
+         * @description Create an administrator or lecturer account with a username and a password of 12 or more characters.
+         */
+        post: operations["create_account_api_v1_accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Staff Account
+         * @description Remove a portal account; its sessions stop working at once. Configured accounts are refused.
+         */
+        delete: operations["delete_account_api_v1_accounts__username__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -509,6 +685,94 @@ export interface paths {
          * @description The request body is an array of {semesterIndex, creditsAllocated}: exactly one entry per semester the course spans, starting at its recommended semester, summing to its totalCredits.
          */
         put: operations["replace_credit_distribution_api_v1_courses__course_id__credit_distribution_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/baskets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Credit Baskets
+         * @description A program's credit baskets as stored in the database, oldest first.
+         */
+        get: operations["list_baskets_api_v1_baskets_get"];
+        put?: never;
+        /**
+         * Create Credit Basket
+         * @description Create a basket in a program. Every course must belong to the program and to no other basket of it, and the courses must add up to at least requiredCredits.
+         */
+        post: operations["create_basket_api_v1_baskets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/baskets/{basket_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Credit Basket
+         * @description Replace a basket's name, credit requirement and courses under the same rules as creation.
+         */
+        put: operations["replace_basket_api_v1_baskets__basket_id__put"];
+        post?: never;
+        /**
+         * Delete Credit Basket
+         * @description Remove a basket. Its courses stay in the catalog.
+         */
+        delete: operations["delete_basket_api_v1_baskets__basket_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/{program_id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset a Program's Curriculum
+         * @description Removes every course and credit basket from the program in one transaction, so the real catalog can be committed in its place. Courses that another program also holds are only detached. Requires the program ID as confirmation, and is refused with 409 while another program still requires a course it would delete.
+         */
+        post: operations["reset_program_api_v1_catalog__program_id__reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/{program_id}/courses/{course_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add an Existing Course to a Program
+         * @description Makes a course already in the catalog part of this program too. The course stays one shared record, so later edits apply to every program that holds it.
+         */
+        put: operations["add_course_to_program_api_v1_catalog__program_id__courses__course_id__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -625,7 +889,7 @@ export interface paths {
         };
         /**
          * List Degree Programs
-         * @description Retrieve high-level summaries for all available engineering degree programs.
+         * @description High-level summaries of every degree program (database first, then the bundled catalogs).
          */
         get: operations["list_programs_api_v1_programs_get"];
         put?: never;
@@ -645,7 +909,7 @@ export interface paths {
         };
         /**
          * Get Degree Program by ID
-         * @description Retrieve the complete 8-semester curriculum dependency graph for a specific program.
+         * @description The complete curriculum for one program, including credit baskets, as stored in the database. Falls back to the bundled catalog when the database does not hold the program or cannot be reached.
          */
         get: operations["get_program_api_v1_programs__program_id__get"];
         put?: never;
@@ -680,6 +944,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AccountSource
+         * @description Where an account is defined: deployment configuration (read-only here) or the portal.
+         * @enum {string}
+         */
+        AccountSource: "CONFIG" | "DATABASE";
         /**
          * AdminCourse
          * @description Course as returned to admin tools: the public contract plus audit metadata.
@@ -767,6 +1037,90 @@ export interface components {
             role: components["schemas"]["UserRole"];
             /** Permissions */
             permissions?: string[];
+        };
+        /**
+         * BasketCreate
+         * @description Create a basket inside a degree program.
+         */
+        BasketCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Requiredcredits
+             * @description Minimum planned credits from the basket's courses
+             */
+            requiredCredits: number;
+            /**
+             * Courseids
+             * @description Courses in the basket
+             */
+            courseIds: string[];
+            /**
+             * Programid
+             * @description Degree program that owns the basket
+             */
+            programId: string;
+        };
+        /**
+         * BasketListResponse
+         * @description Standard success envelope for a program's baskets.
+         */
+        BasketListResponse: {
+            /**
+             * Success
+             * @default true
+             * @constant
+             */
+            success: true;
+            /** Data */
+            data: components["schemas"]["CreditBasket"][];
+        };
+        /**
+         * BasketResponse
+         * @description Standard success envelope for one basket.
+         */
+        BasketResponse: {
+            /**
+             * Success
+             * @default true
+             * @constant
+             */
+            success: true;
+            data: components["schemas"]["CreditBasket"];
+        };
+        /**
+         * BasketValidationDetail
+         * @description Planned credits against one credit basket's requirement.
+         */
+        BasketValidationDetail: {
+            /** Basketid */
+            basketId: number;
+            /** Name */
+            name: string;
+            /** Requiredcredits */
+            requiredCredits: number;
+            /** Plannedcredits */
+            plannedCredits: number;
+            /** Issatisfied */
+            isSatisfied: boolean;
+        };
+        /**
+         * BasketWrite
+         * @description Create or fully replace a credit basket (POST, PUT).
+         */
+        BasketWrite: {
+            /** Name */
+            name: string;
+            /**
+             * Requiredcredits
+             * @description Minimum planned credits from the basket's courses
+             */
+            requiredCredits: number;
+            /**
+             * Courseids
+             * @description Courses in the basket
+             */
+            courseIds: string[];
         };
         /** Body_upload_document_api_extraction_upload_post */
         Body_upload_document_api_extraction_upload_post: {
@@ -1017,10 +1371,10 @@ export interface components {
         };
         /**
          * CourseType
-         * @description Course classification.
+         * @description Course classification. Electives are either general (GE) or technical (TE).
          * @enum {string}
          */
-        CourseType: "CORE" | "ELECTIVE" | "LAB" | "CAPSTONE";
+        CourseType: "CORE" | "GENERAL_ELECTIVE" | "TECHNICAL_ELECTIVE" | "LAB" | "CAPSTONE";
         /**
          * CourseUpdate
          * @description Full replacement of a course's editable fields (PUT).
@@ -1064,6 +1418,34 @@ export interface components {
              * @description Per-semester credit split. Omit for single-semester courses (derived automatically); required when a multi-semester course changes credits, duration or start semester.
              */
             creditDistribution?: components["schemas"]["CreditDistribution"][] | null;
+        };
+        /**
+         * CreditBasket
+         * @description A named group of courses from which a student must plan at least ``required_credits``.
+         *
+         *     A course belongs to at most one basket within a program, so no credit counts twice.
+         */
+        CreditBasket: {
+            /**
+             * Id
+             * @description Basket identifier, unique across programs
+             */
+            id: number;
+            /**
+             * Name
+             * @description Basket name shown to students, e.g. 'Management electives'
+             */
+            name: string;
+            /**
+             * Requiredcredits
+             * @description Minimum planned credits from this basket
+             */
+            requiredCredits: number;
+            /**
+             * Courseids
+             * @description Courses that count toward the basket
+             */
+            courseIds?: string[];
         };
         /**
          * CreditDistribution
@@ -1141,6 +1523,11 @@ export interface components {
              * @default 8
              */
             semestersCount: number;
+            /**
+             * Baskets
+             * @description Credit requirements a plan must meet besides the overall total
+             */
+            baskets?: components["schemas"]["CreditBasket"][];
             /**
              * Courses
              * @description Complete course catalog for this degree program
@@ -1456,9 +1843,14 @@ export interface components {
             totalCreditsRequired: number;
             /**
              * Isgraduationeligible
-             * @description True if total planned credits reach graduation requirement
+             * @description True if planned credits reach the graduation total and every basket requirement
              */
             isGraduationEligible: boolean;
+            /**
+             * Baskets
+             * @description Planned credits for each of the program's credit baskets
+             */
+            baskets?: components["schemas"]["BasketValidationDetail"][];
             /**
              * Semesters
              * @description Detailed breakdown for semesters 1 through 8
@@ -1502,6 +1894,50 @@ export interface components {
             summary: string;
         };
         /**
+         * ProgramResetRequest
+         * @description Typed confirmation: the program's ID, so a reset is never one stray click.
+         */
+        ProgramResetRequest: {
+            /**
+             * Confirmprogramid
+             * @description Must equal the program being reset
+             */
+            confirmProgramId: string;
+        };
+        /**
+         * ProgramResetResponse
+         * @description Standard success envelope for a program reset.
+         */
+        ProgramResetResponse: {
+            /**
+             * Success
+             * @default true
+             * @constant
+             */
+            success: true;
+            data: components["schemas"]["ProgramResetResult"];
+        };
+        /**
+         * ProgramResetResult
+         * @description What a reset removed. Courses still in another program are only detached, never deleted.
+         */
+        ProgramResetResult: {
+            /** Programid */
+            programId: string;
+            /**
+             * Coursesdetached
+             * @description Courses taken out of this program but kept for another one
+             */
+            coursesDetached: number;
+            /**
+             * Coursesdeleted
+             * @description Courses deleted because no program holds them any more
+             */
+            coursesDeleted: number;
+            /** Basketsdeleted */
+            basketsDeleted: number;
+        };
+        /**
          * SemesterTerm
          * @description Semester offering terms.
          * @enum {string}
@@ -1537,6 +1973,61 @@ export interface components {
              * @description Course codes allocated to this semester
              */
             courseIds?: string[];
+        };
+        /**
+         * StaffAccountCreate
+         * @description A new portal account (POST /accounts).
+         */
+        StaffAccountCreate: {
+            /**
+             * Username
+             * @description 3 to 64 characters: lower-case letters, digits, dots, hyphens or underscores
+             */
+            username: string;
+            /** Password */
+            password: string;
+            role: components["schemas"]["UserRole"];
+        };
+        /**
+         * StaffAccountListResponse
+         * @description Standard success envelope for every account.
+         */
+        StaffAccountListResponse: {
+            /**
+             * Success
+             * @default true
+             * @constant
+             */
+            success: true;
+            /** Data */
+            data: components["schemas"]["StaffAccountSummary"][];
+        };
+        /**
+         * StaffAccountResponse
+         * @description Standard success envelope for one account.
+         */
+        StaffAccountResponse: {
+            /**
+             * Success
+             * @default true
+             * @constant
+             */
+            success: true;
+            data: components["schemas"]["StaffAccountSummary"];
+        };
+        /**
+         * StaffAccountSummary
+         * @description An account as listed to administrators. Password hashes never leave the server.
+         */
+        StaffAccountSummary: {
+            /** Username */
+            username: string;
+            role: components["schemas"]["UserRole"];
+            source: components["schemas"]["AccountSource"];
+            /** Createdby */
+            createdBy?: string | null;
+            /** Createdat */
+            createdAt?: string | null;
         };
         /**
          * TokenResponse
@@ -1696,6 +2187,175 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuthenticatedUser"];
                 };
+            };
+        };
+    };
+    list_accounts_api_accounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffAccountListResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Username taken, or the account cannot be changed here */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_account_api_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffAccountCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffAccountResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Username taken, or the account cannot be changed here */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_account_api_accounts__username__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Username taken, or the account cannot be changed here */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2163,6 +2823,357 @@ export interface operations {
             };
         };
     };
+    list_baskets_api_baskets_get: {
+        parameters: {
+            query: {
+                programId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasketListResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Basket or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A basket with this name already exists in the program */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_basket_api_baskets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BasketCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasketResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Basket or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A basket with this name already exists in the program */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    replace_basket_api_baskets__basket_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                basket_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BasketWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasketResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Basket or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A basket with this name already exists in the program */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_basket_api_baskets__basket_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                basket_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Basket or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A basket with this name already exists in the program */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reset_program_api_catalog__program_id__reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgramResetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramResetResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The change conflicts with the catalog */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_course_to_program_api_catalog__program_id__courses__course_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: string;
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The change conflicts with the catalog */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     upload_document_api_extraction_upload_post: {
         parameters: {
             query?: never;
@@ -2599,6 +3610,175 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuthenticatedUser"];
                 };
+            };
+        };
+    };
+    list_accounts_api_v1_accounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffAccountListResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Username taken, or the account cannot be changed here */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_account_api_v1_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffAccountCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffAccountResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Username taken, or the account cannot be changed here */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_account_api_v1_accounts__username__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Account not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Username taken, or the account cannot be changed here */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3051,6 +4231,357 @@ export interface operations {
                 content?: never;
             };
             /** @description Duplicate or immutable course code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_baskets_api_v1_baskets_get: {
+        parameters: {
+            query: {
+                programId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasketListResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Basket or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A basket with this name already exists in the program */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_basket_api_v1_baskets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BasketCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasketResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Basket or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A basket with this name already exists in the program */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    replace_basket_api_v1_baskets__basket_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                basket_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BasketWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasketResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Basket or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A basket with this name already exists in the program */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_basket_api_v1_baskets__basket_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                basket_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Basket or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A basket with this name already exists in the program */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reset_program_api_v1_catalog__program_id__reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgramResetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramResetResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The change conflicts with the catalog */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_course_to_program_api_v1_catalog__program_id__courses__course_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                program_id: string;
+                course_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseResponse"];
+                };
+            };
+            /** @description Missing, invalid or expired token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authenticated but not an administrator */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course or degree program not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The change conflicts with the catalog */
             409: {
                 headers: {
                     [name: string]: unknown;

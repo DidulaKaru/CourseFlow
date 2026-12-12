@@ -195,7 +195,7 @@ def test_list_courses_without_a_program_returns_every_course(
     catalog: Session, db_client: TestClient, admin_headers: dict[str, str]
 ):
     orphan = Course(
-        id="TST0001", code="TST0001", title="Unassigned", total_credits=3, recommended_semester=1, type="ELECTIVE",
+        id="TST0001", code="TST0001", title="Unassigned", total_credits=3, recommended_semester=1, type="TECHNICAL_ELECTIVE",
         corequisites=[], offered_semesters=["FALL"], contact_hours={},
     )
     orphan.credit_distribution = [CreditDistribution(semester_index=1, credits_allocated=3)]

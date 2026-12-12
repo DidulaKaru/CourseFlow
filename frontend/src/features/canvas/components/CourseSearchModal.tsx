@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Search, X, ChevronRight, Plus, CalendarCheck } from 'lucide-react';
+import { COURSE_TYPE_LABELS, isElective } from '@/core/courseTypes';
 import { usePlannerStore } from '@/core/store';
 import { useProgramCourses } from '@/features/admin/store/catalogEditsStore';
 import { useDialogFocus } from '@/features/common/useDialogFocus';
@@ -14,17 +15,11 @@ interface CourseSearchModalProps {
 const TYPE_FILTERS: { label: string; value: 'ALL' | CourseType }[] = [
     { label: 'All courses', value: 'ALL' },
     { label: 'Core', value: 'CORE' },
-    { label: 'Elective', value: 'ELECTIVE' },
+    { label: 'Technical electives', value: 'TECHNICAL_ELECTIVE' },
+    { label: 'General electives', value: 'GENERAL_ELECTIVE' },
     { label: 'Lab', value: 'LAB' },
     { label: 'Capstone', value: 'CAPSTONE' },
 ];
-
-const TYPE_LABELS: Record<CourseType, string> = {
-    CORE: 'Core',
-    ELECTIVE: 'Elective',
-    CAPSTONE: 'Capstone',
-    LAB: 'Lab',
-};
 
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
@@ -192,7 +187,7 @@ export function CourseSearchModal({ isOpen, onClose, onSelectCourse }: CourseSea
                                     <div className="min-w-0 flex-1 space-y-1">
                                         <p className="text-sm font-medium tabular-nums text-ink-muted">
                                             <span className="tracking-wide text-ink">{course.code}</span>
-                                            {` · ${course.totalCredits} credits · Semester ${course.recommendedSemester} · ${TYPE_LABELS[course.type] ?? course.type}`}
+                                            {` · ${course.totalCredits} credits · Semester ${course.recommendedSemester} · ${COURSE_TYPE_LABELS[course.type] ?? course.type}`}
                                         </p>
                                         <p className="line-clamp-2 text-base font-semibold leading-snug text-ink">
                                             {course.title}
@@ -201,7 +196,7 @@ export function CourseSearchModal({ isOpen, onClose, onSelectCourse }: CourseSea
                                     </div>
 
                                     <div className="flex shrink-0 items-center gap-1">
-                                        {course.type === 'ELECTIVE' && (
+                                        {isElective(course) && (
                                             <button
                                                 type="button"
                                                 onClick={(e) => {

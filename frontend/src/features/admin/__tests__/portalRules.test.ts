@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+    ADMIN_ACCOUNTS_HASH,
+    ADMIN_BASKETS_HASH,
     ADMIN_COURSES_HASH,
     ADMIN_HASH,
     MIS_UPLOADS_HASH,
@@ -55,6 +57,8 @@ describe('portal hash routes (CF-215)', () => {
         [`${ADMIN_HASH}/`, { name: 'admin-overview' }],
         [ADMIN_COURSES_HASH, { name: 'admin-courses' }],
         [`${ADMIN_COURSES_HASH}/`, { name: 'admin-courses' }],
+        [ADMIN_BASKETS_HASH, { name: 'admin-baskets' }],
+        [ADMIN_ACCOUNTS_HASH, { name: 'admin-accounts' }],
         [MIS_UPLOADS_HASH, { name: 'mis-uploads' }],
         [misReviewHash('job-7'), { name: 'mis-review', jobId: 'job-7' }],
         ['#/admin/settings', { name: 'admin-overview' }],
@@ -73,8 +77,10 @@ describe('portal access by role (CF-215)', () => {
     it('shows administrators every section', () => {
         const nav = selectVisibleNav(stateWith(ADMIN_PERMISSIONS)).map((item) => item.label);
 
-        expect(nav).toEqual(['Overview', 'Courses', 'Syllabus uploads']);
+        expect(nav).toEqual(['Overview', 'Courses', 'Baskets', 'Syllabus uploads', 'Accounts']);
         expect(canOpenPage('admin-courses')(stateWith(ADMIN_PERMISSIONS))).toBe(true);
+        expect(canOpenPage('admin-baskets')(stateWith(ADMIN_PERMISSIONS))).toBe(true);
+        expect(canOpenPage('admin-accounts')(stateWith(ADMIN_PERMISSIONS))).toBe(true);
     });
 
     it('hides course management from lecturers but keeps uploads and reviews', () => {
@@ -82,6 +88,8 @@ describe('portal access by role (CF-215)', () => {
 
         expect(selectVisibleNav(lecturer).map((item) => item.label)).toEqual(['Overview', 'Syllabus uploads']);
         expect(canOpenPage('admin-courses')(lecturer)).toBe(false);
+        expect(canOpenPage('admin-baskets')(lecturer)).toBe(false);
+        expect(canOpenPage('admin-accounts')(lecturer)).toBe(false);
         expect(canOpenPage('mis-uploads')(lecturer)).toBe(true);
         expect(canOpenPage('mis-review')(lecturer)).toBe(true);
     });
@@ -178,7 +186,7 @@ describe('course list helpers (CF-215)', () => {
             totalCredits: 3,
             durationSemesters: 1,
             recommendedSemester: 7,
-            type: 'ELECTIVE',
+            type: 'TECHNICAL_ELECTIVE',
         };
 
         expect(adminCourseToCourse(minimal)).toEqual({

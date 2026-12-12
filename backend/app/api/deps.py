@@ -13,7 +13,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import decode_access_token, get_staff_accounts
+from app.core.security import decode_access_token, find_staff_account
 from app.schemas.auth import AuthenticatedUser, UserRole
 
 # auto_error=False so a missing header yields a proper 401 (not the scheme's default).
@@ -30,6 +30,7 @@ def _unauthorized(detail: str) -> HTTPException:
 
 def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> AuthenticatedUser:
     """Resolve the session from a Bearer token; 401 if missing, invalid, expired or revoked."""
     if credentials is None:
@@ -40,8 +41,8 @@ def get_current_user(
         raise _unauthorized("Invalid or expired token.") from None
 
     # The registry is authoritative: removing an account revokes its live tokens,
-    # and the role always comes from configuration rather than the token.
-    account = get_staff_accounts().get(claims["sub"])
+    # and the role always comes from the registry rather than the token.
+    account = find_staff_account(db, claims["sub"])
     if account is None:
         raise _unauthorized("Invalid or expired token.")
     return account.to_user()

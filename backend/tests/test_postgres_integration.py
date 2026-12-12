@@ -172,7 +172,7 @@ def test_extraction_commit_writes_the_course_and_links_the_job(db: Session):
             "description": "Design and test switching converters.",
             "totalCredits": 3,
             "recommendedSemester": 8,
-            "type": "ELECTIVE",
+            "type": "TECHNICAL_ELECTIVE",
             "offeredSemesters": ["FALL"],
             "contactHours": {"lecture": 28, "lab": 14, "tutorial": 0},
             "prerequisiteRule": rule,

@@ -152,7 +152,7 @@ describe('Deterministic Top-to-Bottom Swimlane Layout Mathematical Engine', () =
     describe('Horizontal Barycentric Ordering & Cross-Reduction', () => {
         it('orders semester 1 courses by academic type priority and code', () => {
             const courses: Course[] = [
-                createCourse('CE104', 1, { type: 'ELECTIVE' }),
+                createCourse('CE104', 1, { type: 'TECHNICAL_ELECTIVE' }),
                 createCourse('CE102', 1, { type: 'CORE' }),
                 createCourse('CE103', 1, { type: 'LAB' }),
                 createCourse('CE101', 1, { type: 'CORE' }),
@@ -262,6 +262,7 @@ describe('Deterministic Top-to-Bottom Swimlane Layout Mathematical Engine', () =
                 minCreditsPerSemester: 18,
                 maxCreditsPerSemester: 24,
                 semestersCount: 8,
+                baskets: [],
                 courses: [
                     createCourse('CO101', 1),
                     createCourse('CO102', 1),

@@ -67,7 +67,8 @@ _TYPE_EVIDENCE = {
     CourseType.CAPSTONE: re.compile(
         r"\bcapstone\b|\b(?:final[-\s]year|undergraduate)\s+project\b|\bdissertation\b|\bthesis\b", re.IGNORECASE
     ),
-    CourseType.ELECTIVE: re.compile(r"\belective\b|\boptional\b", re.IGNORECASE),
+    CourseType.GENERAL_ELECTIVE: re.compile(r"\belective\b|\boptional\b", re.IGNORECASE),
+    CourseType.TECHNICAL_ELECTIVE: re.compile(r"\belective\b|\boptional\b", re.IGNORECASE),
     CourseType.LAB: re.compile(r"\blab(?:oratory)?\b", re.IGNORECASE),
     CourseType.CORE: re.compile(r"\bcore\b|\bcompulsory\b|\bmandatory\b", re.IGNORECASE),
 }

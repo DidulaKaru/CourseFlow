@@ -15,10 +15,10 @@ import type { Edge, NodeMouseHandler } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Map as MapIcon } from 'lucide-react';
 
-import { calculateLayout } from '@/core/layout';
+import { calculateLayout, DEFAULT_LAYOUT_CONFIG } from '@/core/layout';
 import { usePlannerStore } from '@/core/store';
 import { useProgramCourses } from '@/features/admin/store/catalogEditsStore';
-import type { Course } from '@/types/curriculum';
+import type { Course, CourseType } from '@/types/curriculum';
 import { CourseNode } from './components/CourseNode';
 import type { ExtendedCourseNodeData, NodeHighlightStatus } from './components/CourseNode';
 import { SwimlaneHeaderNode } from './components/SwimlaneHeader';
@@ -47,18 +47,34 @@ const defaultEdgeOptions: Partial<Edge> = {
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 const HUD_BUTTON = `inline-flex min-h-9 min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface text-sm font-medium text-ink-muted transition-colors duration-150 ease-out motion-reduce:transition-none hover:bg-surface-muted hover:text-ink ${FOCUS_RING}`;
 
-const MINIMAP_COLORS: Record<NodeHighlightStatus, string> = {
-    normal: 'var(--color-line-strong)',
+const MINIMAP_COLORS: Record<Exclude<NodeHighlightStatus, 'normal'>, string> = {
     active: 'var(--color-accent-strong)',
     upstream: 'var(--color-accent)',
     downstream: 'var(--color-success)',
     dimmed: 'var(--color-line)',
 };
 
+const MINIMAP_TYPE_COLORS: Record<CourseType, string> = {
+    CORE: 'var(--color-type-core)',
+    TECHNICAL_ELECTIVE: 'var(--color-type-technical)',
+    GENERAL_ELECTIVE: 'var(--color-type-general)',
+    CAPSTONE: 'var(--color-type-capstone)',
+    LAB: 'var(--color-type-lab)',
+};
+
+// Lab has no courses in either catalog yet, so the legend lists only the types students will see.
+const LEGEND_TYPES = [
+    { label: 'Core', title: 'Core', stripe: 'bg-type-core' },
+    { label: 'TE', title: 'Technical elective', stripe: 'bg-type-technical' },
+    { label: 'GE', title: 'General elective', stripe: 'bg-type-general' },
+    { label: 'Capstone', title: 'Capstone', stripe: 'bg-type-capstone' },
+] as const;
+
 function getMiniMapNodeColor(node: AnyCanvasNode): string {
-    if (node.type !== 'courseNode') return 'var(--color-line)';
+    if (node.type !== 'courseNode' || !('course' in node.data)) return 'var(--color-line)';
     const status = (node.data as ExtendedCourseNodeData).highlightStatus ?? 'normal';
-    return MINIMAP_COLORS[status];
+    if (status !== 'normal') return MINIMAP_COLORS[status];
+    return MINIMAP_TYPE_COLORS[(node.data as { course: Course }).course.type];
 }
 
 /** Camera moves are instant for people who ask the OS for reduced motion. */
@@ -167,10 +183,14 @@ function InnerCurriculumCanvas({
         if (inspectedCourse) {
             const targetNode = layout.nodes.find((n) => n.id === inspectedCourse.id);
             if (targetNode) {
-                setCenter(targetNode.position.x + 120, targetNode.position.y + 55, {
-                    duration: cameraDuration(600),
-                    zoom: Math.max(getViewport().zoom, 0.75),
-                });
+                setCenter(
+                    targetNode.position.x + DEFAULT_LAYOUT_CONFIG.nodeWidth / 2,
+                    targetNode.position.y + DEFAULT_LAYOUT_CONFIG.nodeHeight / 2,
+                    {
+                        duration: cameraDuration(600),
+                        zoom: Math.max(getViewport().zoom, 0.75),
+                    }
+                );
             }
         }
     }, [inspectedCourse, layout.nodes, setCenter, getViewport]);
@@ -206,37 +226,6 @@ function InnerCurriculumCanvas({
         }
     }, [courses, setViewport]);
 
-    // Fit Graph Width action
-    const handleFitWidth = useCallback(() => {
-        if (typeof window === 'undefined') return;
-        const nextVp = getResponsiveViewport(window.innerWidth);
-        setViewport(nextVp, { duration: cameraDuration(400) });
-    }, [setViewport]);
-
-    // 7. Smooth Jump to Semester Handler with responsive header offset
-    const handleJumpToSemester = useCallback(
-        (semesterY: number) => {
-            const current = getViewport();
-            const headerOffset =
-                typeof window === 'undefined'
-                    ? 85
-                    : window.innerWidth < 640
-                    ? 110
-                    : window.innerWidth < 1280
-                    ? 95
-                    : 85;
-            setViewport(
-                {
-                    x: current.x,
-                    y: -semesterY * current.zoom + headerOffset,
-                    zoom: current.zoom,
-                },
-                { duration: cameraDuration(400) }
-            );
-        },
-        [getViewport, setViewport]
-    );
-
     // Lookup active course model for the HUD info banner
     const activeCourse = useMemo(() => {
         if (!activeCourseId) return null;
@@ -251,39 +240,24 @@ function InnerCurriculumCanvas({
                     <span className="shrink-0 text-sm tabular-nums text-ink-muted">{courses.length} courses</span>
                 </div>
 
-                <div className="hidden items-center gap-3 text-xs text-ink-muted sm:flex" aria-label="Graph legend">
-                    <span className="flex items-center gap-1.5">
+                <ul className="hidden items-center gap-3 text-xs text-ink-muted md:flex" aria-label="Graph legend">
+                    {LEGEND_TYPES.map(({ label, title, stripe }) => (
+                        <li key={label} className="flex items-center gap-1.5" title={title}>
+                            <span className={`h-3 w-1 rounded-full ${stripe}`} aria-hidden="true" />
+                            <abbr title={title} className="no-underline">
+                                {label}
+                            </abbr>
+                        </li>
+                    ))}
+                    <li className="flex items-center gap-1.5">
                         <span className="h-0.5 w-4 rounded-full bg-accent" aria-hidden="true" />
                         Prerequisite
-                    </span>
-                    <span className="flex items-center gap-1.5">
+                    </li>
+                    <li className="flex items-center gap-1.5">
                         <span className="h-0.5 w-4 rounded-full bg-success" aria-hidden="true" />
                         Unlocks
-                    </span>
-                </div>
-
-                <div className="flex max-w-full items-center gap-1.5 overflow-x-auto scrollbar-none">
-                    <button
-                        type="button"
-                        onClick={handleFitWidth}
-                        className={`${HUD_BUTTON} px-3`}
-                        title="Fit the whole graph to the screen width"
-                    >
-                        Fit width
-                    </button>
-                    {layout.semesters.map((sem) => (
-                        <button
-                            key={`jump-${sem.semesterIndex}`}
-                            type="button"
-                            onClick={() => handleJumpToSemester(sem.y)}
-                            className={`${HUD_BUTTON} px-2 tabular-nums`}
-                            title={`Jump to Semester ${sem.semesterIndex}`}
-                            aria-label={`Jump to Semester ${sem.semesterIndex}`}
-                        >
-                            S{sem.semesterIndex}
-                        </button>
-                    ))}
-                </div>
+                    </li>
+                </ul>
             </div>
 
             <div className="absolute right-2 top-2 z-10 md:hidden">
@@ -353,6 +327,7 @@ function InnerCurriculumCanvas({
                 defaultViewport={initialViewport}
                 minZoom={0.12}
                 maxZoom={2.5}
+                nodesDraggable={false}
                 nodesConnectable={false}
                 elementsSelectable={true}
                 proOptions={{ hideAttribution: true }}

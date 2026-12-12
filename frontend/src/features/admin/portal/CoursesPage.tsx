@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { CircleAlert, Database, GitBranch, Loader2, Pencil, RotateCcw, Search, SearchX } from 'lucide-react';
 import { AVAILABLE_PROGRAMS, getProgram } from '@/data/mockCourses';
 import { fetchProgramCourses } from '@/features/admin/api/courses';
+import { CatalogMaintenance } from '@/features/admin/components/CatalogMaintenance';
 import { CourseEditorDialog } from '@/features/admin/components/CourseEditorModal';
 import { PrerequisiteEditorDialog } from '@/features/admin/components/PrerequisiteEditorModal';
 import { hasPermission, useAuthStore } from '@/features/admin/store/authStore';
-import { COURSE_TYPE_LABELS, adminCourseToCourse } from '@/features/admin/utils/courseForm';
+import { COURSE_TYPE_LABELS } from '@/core/courseTypes';
+import { adminCourseToCourse } from '@/features/admin/utils/courseForm';
 import type { AdminCourse } from '@/features/admin/utils/courseForm';
 import { describePrerequisites, filterCourses, groupBySemester } from '@/features/admin/utils/courseList';
 
@@ -65,6 +67,16 @@ export function CoursesPage() {
                 ? { ...current, courses: current.courses.map((course) => (course.id === saved.id ? saved : course)) }
                 : current
         );
+
+    const addCourse = (added: AdminCourse) =>
+        setCoursesState((current) =>
+            current.status === 'ready' ? { ...current, courses: [...current.courses, added] } : current
+        );
+
+    const emptyProgram = () => {
+        setOpenEditor(null);
+        setCoursesState((current) => (current.status === 'ready' ? { ...current, courses: [] } : current));
+    };
 
     const allCourses = coursesState.status === 'ready' ? coursesState.courses : null;
     const catalog = useMemo(() => (allCourses ?? []).map(adminCourseToCourse), [allCourses]);
@@ -152,8 +164,9 @@ export function CoursesPage() {
                     <Database className="mx-auto h-6 w-6 text-ink-muted" aria-hidden="true" />
                     <h2 className="mt-2 text-base font-semibold">No {programName} courses in the database yet</h2>
                     <p className="mx-auto mt-1 max-w-prose text-base text-ink-muted">
-                        The catalog hasn't been loaded into the database. Ask whoever runs the CourseFlow server to
-                        run the seed script (backend/scripts/seed_db.py), then check again.
+                        Commit reviewed syllabi from Syllabus uploads to add courses, or add one from another program
+                        below. On a brand-new server, ask whoever runs it to run the seed script
+                        (backend/scripts/seed_db.py), then check again.
                     </p>
                     <button type="button" onClick={reload} className={`${SECONDARY_BUTTON} mt-4`}>
                         <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -215,6 +228,16 @@ export function CoursesPage() {
                         ))
                     )}
                 </>
+            )}
+
+            {coursesState.status === 'ready' && (
+                <CatalogMaintenance
+                    key={programId}
+                    programId={programId}
+                    programName={programName}
+                    onCourseAdded={addCourse}
+                    onReset={emptyProgram}
+                />
             )}
 
             {editingCourse && openEditor?.editor === 'details' && (

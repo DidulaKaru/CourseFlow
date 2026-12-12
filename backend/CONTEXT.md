@@ -5,7 +5,7 @@
 - **Contract-First Synchronization:** Backend Pydantic models in `app/schemas/` must mirror `src/types/curriculum.ts` 1:1 using camelCase aliases (`to_camel`).
 - **OpenAPI Type Generation:** TypeScript definitions are synchronized via `npm --workspace=frontend run generate-types`, which invokes `openapi-typescript http://localhost:8000/openapi.json -o src/types/api.ts`.
 - **Database Boundary:** Single PostgreSQL instance with `pgvector` extension for semantic syllabus search. No dual databases.
-- **Authentication Boundary (ADR-002):** Only the faculty admin routes (`/auth`, `/courses`, `/extraction`) are authenticated. `/programs` and `/plans` are public. Student-facing reads still use the bundled JSON catalogs, not PostgreSQL.
+- **Authentication Boundary (ADR-002):** Only the faculty admin routes (`/auth`, `/courses`, `/extraction`) are authenticated. `/programs` and `/plans` are public. Student-facing reads (`/programs`) come from PostgreSQL with the bundled JSON catalogs as fallback (ADR-003).
 
 ## 2. Directory Structure & Key Modules
 ```text
@@ -71,7 +71,7 @@ backend/
 
 - **CF-201 (Faculty Admin Authentication):** Stateless JWT (PyJWT, HS256) auth for faculty only; students stay unauthenticated (ADR-001).
   - `POST /api/v1/auth/login` (JSON `{username, password}` → `{accessToken, tokenType, expiresIn, user}`), `POST /api/v1/auth/refresh` (needs a still-valid token), `GET /api/v1/auth/me`. Also mounted under `/api`.
-  - **Accounts come from environment** (`ADMIN_USERNAME`/`ADMIN_PASSWORD_HASH`, `REVIEWER_USERNAME`/`REVIEWER_PASSWORD_HASH`); there are no default credentials and no database table. Create hashes with `python backend/scripts/hash_password.py`.
+  - **Accounts come from environment** (`ADMIN_USERNAME`/`ADMIN_PASSWORD_HASH`, `REVIEWER_USERNAME`/`REVIEWER_PASSWORD_HASH`) **and from `staff_accounts`**, which administrators manage through `/accounts` (`services/account_service.py`, ADR-003). `find_staff_account(db, username)` checks the environment first. Environment accounts can't be created over or removed through the API, and an administrator can't remove their own account. There are no default credentials. Create hashes with `python backend/scripts/hash_password.py`.
   - **Guards** (`app/api/deps.py`): `CurrentUser` (any session), `AdminUser` (role `ADMIN`: course/prerequisite mutations), `StaffUser` (`ADMIN` or `FACULTY_REVIEWER`: extraction upload/review/commit). Missing/invalid/expired token → 401 with `WWW-Authenticate: Bearer`; wrong role → 403. Use them as `def handler(user: AdminUser)`.
   - **Invariants:** the role is always read from configuration, never from the token; removing an account revokes its live tokens; `SECRET_KEY` left at its default is refused when `ENVIRONMENT` is `production`/`staging` or on Vercel. Never attach a guard to `/programs` or `/plans`.
   - Uses `bcrypt` directly (not `passlib`, which is unmaintained and breaks on bcrypt 5).

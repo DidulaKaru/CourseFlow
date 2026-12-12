@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
-import { getProgramCourses } from '@/data/mockCourses';
+import { useProgram } from '@/core/programCatalog';
 import type { Course } from '@/types/curriculum';
 
 /** Saved admin edits, keyed by program then course ID. */
@@ -20,9 +20,8 @@ interface CatalogEditsState {
 }
 
 /**
- * Courses an admin saved this session. Deliberately not persisted: the student catalog still
- * loads from the bundled JSON, so a reload shows bundled data until the read path moves to
- * PostgreSQL (plans/Malsha_Sprint2.md, CF-212 known limitation).
+ * Courses an admin saved this session, shown at once without reloading the live program.
+ * Not persisted: after a reload the live program from the API already holds the saved edits.
  */
 export const useCatalogEditsStore = create<CatalogEditsState>()((set) => ({
     courseEdits: {},
@@ -49,8 +48,9 @@ export function applyCourseEdits(
     return courses.map((course) => edits[course.id] ?? course);
 }
 
-/** The active program's catalog with this session's saved admin edits applied. */
+/** The active program's live catalog with this session's saved admin edits applied. */
 export function useProgramCourses(programId: string): Course[] {
+    const programCourses = useProgram(programId).courses;
     const edits = useCatalogEditsStore((state) => state.courseEdits[programId]);
-    return useMemo(() => applyCourseEdits(getProgramCourses(programId), edits), [programId, edits]);
+    return useMemo(() => applyCourseEdits(programCourses, edits), [programCourses, edits]);
 }

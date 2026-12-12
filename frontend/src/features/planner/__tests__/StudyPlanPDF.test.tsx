@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isElective } from '@/core/courseTypes';
 import { mockComputerEngineeringProgram, mockCourses } from '@/data/mockCourses';
 import { StudyPlanPDF } from '../StudyPlanPDF';
 
@@ -68,7 +69,7 @@ describe('StudyPlanPDF Component (CF-116)', () => {
 
     it('displays COMPLIANT status when electives are planned satisfying 150 total credits', () => {
         const allElectiveIds = mockCourses
-            .filter((c) => c.type === 'ELECTIVE')
+            .filter(isElective)
             .map((c) => c.id);
 
         const doc = StudyPlanPDF({
