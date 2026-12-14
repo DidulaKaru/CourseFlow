@@ -469,7 +469,7 @@ def test_commit_applies_the_course_credit_distribution_rules(
 ):
     job_id = extracted_job(db_client, admin_headers)
     payload = review_payload(
-        totalCredits=6, durationSemesters=2, recommendedSemester=7, type="CAPSTONE",
+        totalCredits=6, durationSemesters=2, recommendedSemester=7, type="CORE",
         creditDistribution=[{"semesterIndex": 7, "creditsAllocated": 3}, {"semesterIndex": 8, "creditsAllocated": 2}],
     )
 
@@ -486,7 +486,7 @@ def test_commit_accepts_a_valid_multi_semester_split(
     job_id = extracted_job(db_client, admin_headers)
     split = [{"semesterIndex": 7, "creditsAllocated": 3}, {"semesterIndex": 8, "creditsAllocated": 3}]
     payload = review_payload(
-        totalCredits=6, durationSemesters=2, recommendedSemester=7, type="CAPSTONE", creditDistribution=split
+        totalCredits=6, durationSemesters=2, recommendedSemester=7, type="CORE", creditDistribution=split
     )
 
     response = db_client.post(COMMIT_URL.format(job_id), json=payload, headers=admin_headers)

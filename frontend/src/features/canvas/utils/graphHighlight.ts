@@ -82,7 +82,7 @@ interface EdgeLook {
     zIndex: number;
 }
 
-// Strokes reference design tokens so the accent follows the active department.
+// Strokes reference design tokens so they follow the theme.
 const RESTING_EDGE: EdgeLook = { stroke: 'var(--color-line-strong)', strokeWidth: 1.5, opacity: 1, zIndex: 0 };
 const FADED_EDGE: EdgeLook = { ...RESTING_EDGE, opacity: 0.3 };
 const PREREQUISITE_EDGE: EdgeLook = { stroke: 'var(--color-accent)', strokeWidth: 2, opacity: 1, zIndex: 1 };

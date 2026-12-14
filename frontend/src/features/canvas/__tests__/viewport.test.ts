@@ -110,6 +110,12 @@ describe('Canvas Viewport & Scrolling Boundary Clamping (CF-Canvas-Boundaries)',
             expect(minY).toBeLessThan(maxY);
         });
 
+        // Regression: the minimap (208px plus an 8px margin on each side) covered the last semester's courses once the
+        // student scrolled to the bottom. At the 0.5 zoom a 768px screen opens at, the padding must still clear it.
+        it('leaves room below the last semester for the minimap at a tablet zoom', () => {
+            expect(DEFAULT_VIEWPORT_BOUNDS_CONFIG.bottomPadding * 0.5).toBeGreaterThanOrEqual(208 + 16);
+        });
+
         it('ensures total scrollable vertical distance is strictly bounded to graph span', () => {
             const extent = calculateCanvasTranslateExtent(ceLayout);
             const [[, minY], [, maxY]] = extent;

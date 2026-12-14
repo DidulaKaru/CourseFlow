@@ -62,7 +62,7 @@ describe('ModuleDetailsDrawer Component (CF-113)', () => {
             { semesterIndex: 7, creditsAllocated: 3 },
             { semesterIndex: 8, creditsAllocated: 3 },
         ],
-        type: 'CAPSTONE',
+        type: 'CORE',
         prerequisiteRule: null,
         corequisites: [],
         offeredSemesters: ['FALL'],

@@ -17,7 +17,7 @@ This replaces the earlier Skyrim "perk constellation" direction, which users fou
 
 ## 2. Color
 
-Light-first, with warm neutrals and one department accent. Components use **tokens only** and never raw hex values, which keeps both departments (and a future dark mode) working.
+Light-first, with warm neutrals and one teal accent shared by both programs. Components use **tokens only** and never raw hex values, which keeps the light and dark themes working.
 
 ```css
 /* index.css — Tailwind v4 */
@@ -35,37 +35,32 @@ Light-first, with warm neutrals and one department accent. Components use **toke
   --color-warning: #B45309;  --color-warning-soft: #FEF3C7;
   --color-danger:  #B91C1C;  --color-danger-soft:  #FEE2E2;
 
+  /* Course type hues on the map; hues about 100 degrees apart so a 4px stripe tells them apart; text on surface 5.2:1 or better. Dark theme uses the 400 shades (6.7:1 or better). */
+  --color-type-core: #1D4ED8;      /* blue */
+  --color-type-technical: #C2410C; /* orange (TE) */
+  --color-type-general: #A21CAF;   /* magenta (GE) */
+  --color-type-lab: #475569;
+
+  /* One accent for both programs */
+  --color-accent: #0F766E;         /* teal; text on it is on-accent: 5.5:1 */
+  --color-accent-strong: #115E59;
+  --color-accent-soft: #CCFBF1;
+  --color-on-accent: #FFFFFF;      /* text and icons on an accent fill; dark in the dark theme */
+
   --font-display: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-}
-
-/* Department accent: swapped at runtime via document.documentElement.dataset.department */
-@theme inline {
-  --color-accent: var(--dept-accent);
-  --color-accent-strong: var(--dept-accent-strong);
-  --color-accent-soft: var(--dept-accent-soft);
-}
-:root, [data-department="ce"] {    /* Computer Engineering: teal */
-  --dept-accent: #0F766E;          /* white text on it: 5.5:1 */
-  --dept-accent-strong: #115E59;
-  --dept-accent-soft: #CCFBF1;
-}
-[data-department="ee"] {           /* Electrical Engineering: warm orange */
-  --dept-accent: #C2410C;          /* white text on it: 5.2:1 */
-  --dept-accent-strong: #9A3412;
-  --dept-accent-soft: #FFEDD5;
 }
 ```
 
 Usage:
 - The app background is `bg-canvas`. Cards are `bg-surface border border-line`. Grouped or secondary areas are `bg-surface-muted`.
-- Accent fills (`bg-accent text-white`) are for one primary action per screen and for selected states. Soft tints (`bg-accent-soft text-accent-strong`) are for chips and highlights.
+- Accent fills (`bg-accent text-on-accent`) are for one primary action per screen and for selected states. Never use `text-white` on an accent fill: the dark theme's accent is light. Soft tints (`bg-accent-soft text-accent-strong`) are for chips and highlights.
 - `danger` is reserved for destructive actions and real errors. A missing prerequisite is `warning`, not `danger`.
 - Avoid pure black (`#000`), dark full-screen backgrounds, neon glows and saturated gradients.
 
 ### Dark mode
 
-Opt-in and token-only. `core/theme.ts` sets `data-theme="dark"` on `<html>` from the visitor's saved choice or their device setting (light is the default), and `ThemeToggle` switches it. `index.css` overrides the same tokens under `:root[data-theme="dark"]`; components never branch on the theme and never use `dark:` variants or raw colors. Accent fills keep their light-theme color (so `text-white` on `bg-accent` still passes), while `accent-strong` and `accent-soft` get lighter and darker shades. Any new token needs a dark value with at least the same contrast. The measured ratios are in the comment above the dark block in `index.css`.
+Opt-in and token-only. `core/theme.ts` sets `data-theme="dark"` on `<html>` from the visitor's saved choice or their device setting (light is the default), and `ThemeToggle` switches it. `index.css` overrides the same tokens under `:root[data-theme="dark"]`; components never branch on the theme and never use `dark:` variants or raw colors. The accent is lifted for dark surfaces (`#2DD4BF` fill, `#5EEAD4` text, `#134E4A` tint) and `on-accent` turns dark (`#141211`, 10.0:1 on the fill), so text on an accent fill is always `text-on-accent`. Dark surfaces are lifted off pure black (canvas `#141211`, surface `#1E1B19`, muted `#2A2624`, line `#3B3633`). The light canvas stays `#FAFAF9`: a darker one pushes `ink-subtle` below 4.5:1. Any new token needs a dark value with at least the same contrast. The measured ratios are in the comment above the dark block in `index.css`.
 
 ### Course states
 
@@ -167,7 +162,7 @@ The migration is done: the legacy theme and its CSS are gone. The table stays as
 ## 11. Before you merge a UI change
 
 - [ ] Designed and checked at 375px first, then 320px, then desktop
-- [ ] Checked in both departments (CE teal, EE orange)
+- [ ] Checked with both programs (CE and EE) and in the light and dark themes
 - [ ] Touch targets are at least 44px, body text is 16px, nothing scrolls horizontally, and safe areas are respected
 - [ ] Every state uses an icon and a label, not color alone, and contrast passes AA
 - [ ] Keyboard and screen reader path works, and focus is visible

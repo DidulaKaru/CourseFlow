@@ -5,7 +5,7 @@ export type Theme = 'light' | 'dark';
 export const THEME_STORAGE_KEY = 'courseflow-theme';
 
 /** Browser chrome colors, kept equal to --color-canvas in index.css for each theme. */
-const THEME_COLORS: Record<Theme, string> = { light: '#FAFAF9', dark: '#0C0A09' };
+const THEME_COLORS: Record<Theme, string> = { light: '#FAFAF9', dark: '#141211' };
 
 /** A saved choice wins; otherwise the device setting decides. */
 export function resolveTheme(stored: string | null, prefersDark: boolean): Theme {

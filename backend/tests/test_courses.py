@@ -62,7 +62,7 @@ def catalog(db_session: Session) -> Session:
         total_credits=6,
         duration_semesters=2,
         recommended_semester=7,
-        type="CAPSTONE",
+        type="CORE",
         prerequisite_rule={"type": "COURSE", "courseId": "TST1101"},
         corequisites=[],
         offered_semesters=["BOTH"],
@@ -281,7 +281,7 @@ def test_put_leaves_prerequisites_and_program_membership_alone(
         totalCredits=6,
         durationSemesters=2,
         recommendedSemester=7,
-        type="CAPSTONE",
+        type="CORE",
     ), headers=admin_headers)
     assert response.status_code == 200
     assert response.json()["data"]["prerequisiteRule"] == {"type": "COURSE", "courseId": "TST1101"}
@@ -431,7 +431,7 @@ def capstone_put(**overrides) -> dict:
         totalCredits=6,
         durationSemesters=2,
         recommendedSemester=7,
-        type="CAPSTONE",
+        type="CORE",
         **overrides,
     )
 
@@ -656,7 +656,7 @@ def test_post_multi_semester_course_with_distribution(
         totalCredits=4,
         durationSemesters=2,
         recommendedSemester=7,
-        type="CAPSTONE",
+        type="CORE",
         creditDistribution=[
             {"semesterIndex": 7, "creditsAllocated": 1},
             {"semesterIndex": 8, "creditsAllocated": 3},
@@ -670,7 +670,7 @@ def test_post_multi_semester_course_with_distribution(
 def test_post_multi_semester_course_requires_distribution(
     catalog: Session, db_client: TestClient, admin_headers: dict[str, str]
 ):
-    body = create_body(code="TST4003", totalCredits=4, durationSemesters=2, recommendedSemester=7, type="CAPSTONE")
+    body = create_body(code="TST4003", totalCredits=4, durationSemesters=2, recommendedSemester=7, type="CORE")
     response = db_client.post("/api/v1/courses", json=body, headers=admin_headers)
     assert response.status_code == 422
     assert catalog.get(Course, "TST4003") is None

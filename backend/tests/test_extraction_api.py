@@ -337,7 +337,7 @@ def test_two_semester_capstone_commits_a_split_credit_distribution(
     llm.answers = [
         model_answer(
             code="CE5990", title="Final Year Capstone Project", totalCredits=6, durationSemesters=2,
-            courseType="CAPSTONE", recommendedSemester=7,
+            courseType="CORE", recommendedSemester=7,
         )
     ]
     pdf = make_pdf(

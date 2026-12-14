@@ -37,7 +37,7 @@ const SEMESTERS = Array.from({ length: SEMESTER_COUNT }, (_, index) => index + 1
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 const CONTROL_CLASS = `w-full min-h-11 rounded-xl border bg-surface px-3 text-base text-ink ${FOCUS_RING}`;
 const SECONDARY_BUTTON = `inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-surface-muted ${FOCUS_RING}`;
-const PRIMARY_BUTTON = `inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`;
+const PRIMARY_BUTTON = `inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-on-accent disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`;
 
 const controlId = (field: ReviewFormField | 'contactHours') => `review-${field}`;
 const errorId = (id: string) => `${id}-error`;

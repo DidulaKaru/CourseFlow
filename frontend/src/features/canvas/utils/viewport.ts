@@ -9,7 +9,7 @@ export interface ViewportBoundsConfig {
 
 export const DEFAULT_VIEWPORT_BOUNDS_CONFIG: Required<ViewportBoundsConfig> = {
     topPadding: 100,
-    bottomPadding: 200,
+    bottomPadding: 448,
     horizontalPadding: 120,
 };
 

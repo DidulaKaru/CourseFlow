@@ -64,13 +64,15 @@ _YEAR_LONG = re.compile(
     re.IGNORECASE,
 )
 _TYPE_EVIDENCE = {
-    CourseType.CAPSTONE: re.compile(
-        r"\bcapstone\b|\b(?:final[-\s]year|undergraduate)\s+project\b|\bdissertation\b|\bthesis\b", re.IGNORECASE
-    ),
     CourseType.GENERAL_ELECTIVE: re.compile(r"\belective\b|\boptional\b", re.IGNORECASE),
     CourseType.TECHNICAL_ELECTIVE: re.compile(r"\belective\b|\boptional\b", re.IGNORECASE),
     CourseType.LAB: re.compile(r"\blab(?:oratory)?\b", re.IGNORECASE),
-    CourseType.CORE: re.compile(r"\bcore\b|\bcompulsory\b|\bmandatory\b", re.IGNORECASE),
+    # A capstone or final year project is a core module, so its wording is evidence for CORE.
+    CourseType.CORE: re.compile(
+        r"\bcore\b|\bcompulsory\b|\bmandatory\b|\bcapstone\b|\b(?:final[-\s]year|undergraduate)\s+project\b"
+        r"|\bdissertation\b|\bthesis\b",
+        re.IGNORECASE,
+    ),
 }
 _WORD = re.compile(r"[^\W\d_]{3,}")
 _BULLET = re.compile(r"^(?:[•▪●*\-–]|\(?(?:\d{1,2}|[a-z])[.)])\s*", re.IGNORECASE)

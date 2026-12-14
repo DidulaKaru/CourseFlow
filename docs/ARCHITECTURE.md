@@ -172,7 +172,7 @@ export type PrerequisiteRule =
   | LogicalRuleNode;
 
 // 2. Course & Multi-Semester Credit Modeling
-export type CourseType = 'CORE' | 'TECHNICAL_ELECTIVE' | 'GENERAL_ELECTIVE' | 'LAB' | 'CAPSTONE';
+export type CourseType = 'CORE' | 'TECHNICAL_ELECTIVE' | 'GENERAL_ELECTIVE' | 'LAB';
 export type SemesterTerm = 'FALL' | 'SPRING' | 'BOTH';
 
 export interface ContactHours {
@@ -192,7 +192,7 @@ export interface Course {
   title: string;
   description: string;
   totalCredits: number;
-  durationSemesters: number; // 1 (standard) or 2 (capstone)
+  durationSemesters: number; // 1 (standard) or 2 (a year-long project)
   recommendedSemester: number; // 1 through 8
   creditDistribution: CreditDistribution[];
   type: CourseType;

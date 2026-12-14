@@ -119,7 +119,7 @@ export function AdminLoginModal({ onClose }: AdminLoginModalProps) {
                     <button
                         type="submit"
                         disabled={isSubmitting || username.trim() === '' || password === ''}
-                        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60"
+                        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 font-semibold text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60"
                     >
                         {isSubmitting && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
                         {isSubmitting ? 'Signing in…' : 'Sign in'}

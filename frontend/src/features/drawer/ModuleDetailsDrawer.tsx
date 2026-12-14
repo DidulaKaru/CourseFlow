@@ -22,7 +22,6 @@ const TYPE_LABELS: Record<CourseType, string> = {
     CORE: 'Core course',
     TECHNICAL_ELECTIVE: 'Technical elective',
     GENERAL_ELECTIVE: 'General elective',
-    CAPSTONE: 'Capstone project',
     LAB: 'Lab',
 };
 
@@ -369,7 +368,7 @@ export function ModuleDetailsDrawer() {
                             <div className="rounded-xl bg-surface-muted p-3">
                                 <dt className="text-sm text-ink-muted">Labs</dt>
                                 <dd className="text-base font-semibold tabular-nums text-ink">
-                                    {inspectedCourse.type === 'LAB' || inspectedCourse.type === 'CAPSTONE' ? '3 hrs' : '0 hrs'}
+                                    {inspectedCourse.type === 'LAB' ? '3 hrs' : '0 hrs'}
                                 </dd>
                             </div>
                             <div className="rounded-xl bg-surface-muted p-3">
@@ -388,7 +387,7 @@ export function ModuleDetailsDrawer() {
                             className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-4 text-base font-semibold transition-colors ${FOCUS_RING} ${
                                 isSelectedElective
                                     ? 'border border-line bg-surface text-ink hover:bg-surface-muted'
-                                    : 'bg-accent text-white hover:bg-accent-strong'
+                                    : 'bg-accent text-on-accent hover:bg-accent-strong'
                             }`}
                             data-testid="drawer-elective-toggle"
                         >

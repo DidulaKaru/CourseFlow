@@ -99,12 +99,14 @@ def test_mock_course_parsing():
     course = Course.model_validate(mock_data)
     assert course.id == "CE4001"
     assert course.code == "CE4001"
-    assert course.type == CourseType.CAPSTONE
+    assert course.type == CourseType.CORE
     assert course.total_credits == 6
     assert course.duration_semesters == 2
     assert course.recommended_semester == 7
     assert len(course.credit_distribution) == 2
     assert course.offered_semesters == [SemesterTerm.BOTH]
+
+
     assert course.corequisites == ["CE4002"]
 
     # Verify AST structure
@@ -116,6 +118,15 @@ def test_mock_course_parsing():
     # Serialized keys must match source JSON keys exactly
     dumped = course.model_dump(by_alias=True)
     assert set(dumped.keys()) == set(mock_data.keys())
+
+
+def test_a_capstone_is_a_core_course_not_a_type_of_its_own():
+    assert {member.value for member in CourseType} == {"CORE", "GENERAL_ELECTIVE", "TECHNICAL_ELECTIVE", "LAB"}
+    assert "CAPSTONE" not in CourseType.__members__
+    mock_file = Path(__file__).resolve().parents[2] / "frontend" / "src" / "data" / "mock_course.json"
+    with pytest.raises(ValidationError) as rejected:
+        Course.model_validate({**json.loads(mock_file.read_text(encoding="utf-8")), "type": "CAPSTONE"})
+    assert rejected.value.errors()[0]["loc"] == ("type",)
 
 
 def test_degree_program_defaults():

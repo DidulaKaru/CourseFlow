@@ -76,7 +76,7 @@ describe('review form mapping (CF-215)', () => {
                     totalCredits: 8,
                     durationSemesters: 2,
                     recommendedSemester: 7,
-                    courseType: 'CAPSTONE',
+                    courseType: 'CORE',
                     prerequisiteRule: null,
                     creditDistribution: [
                         { semesterIndex: 7, creditsAllocated: 4 },
@@ -86,6 +86,7 @@ describe('review form mapping (CF-215)', () => {
                 AVAILABLE_PROGRAMS
             );
             expect(capstone.distributionCredits).toEqual(['4', '4']);
+            expect(capstone.type).toBe('CORE');
 
             const result = prepareCommit(capstone, catalogIds(programId));
             expect(result.ok && result.request.creditDistribution).toEqual([
