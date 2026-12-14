@@ -335,12 +335,12 @@ def test_an_ee_capstone_splits_its_credits_evenly():
             "Credits: 8",
             "Undergraduate project spanning semesters 7 and 8.",
         ],
-        code="EEE7803", title="Undergraduate Project", totalCredits=8, durationSemesters=2, courseType="CAPSTONE",
+        code="EEE7803", title="Undergraduate Project", totalCredits=8, durationSemesters=2, courseType="CORE",
     )
     assert course.duration_semesters == 2
     assert course.recommended_semester == 7
     assert [(d.semester_index, d.credits_allocated) for d in course.credit_distribution] == [(7, 4), (8, 4)]
-    assert course.course_type is CourseType.CAPSTONE
+    assert course.course_type is CourseType.CORE
     assert scores["durationSemesters"] >= 0.9
     assert scores["creditDistribution"] >= 0.9
 

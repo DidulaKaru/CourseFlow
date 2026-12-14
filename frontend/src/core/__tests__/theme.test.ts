@@ -34,7 +34,7 @@ describe('theme on the page', () => {
     it('marks the page and the browser chrome with the theme', () => {
         applyTheme('dark');
         expect(document.documentElement.dataset.theme).toBe('dark');
-        expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#0C0A09');
+        expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#141211');
 
         applyTheme('light');
         expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#FAFAF9');

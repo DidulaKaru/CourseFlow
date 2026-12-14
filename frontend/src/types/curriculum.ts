@@ -28,7 +28,7 @@ export type PrerequisiteRule =
 // 2. Course & Multi-Semester Credit Modeling
 // ==========================================
 
-export type CourseType = 'CORE' | 'GENERAL_ELECTIVE' | 'TECHNICAL_ELECTIVE' | 'LAB' | 'CAPSTONE';
+export type CourseType = 'CORE' | 'GENERAL_ELECTIVE' | 'TECHNICAL_ELECTIVE' | 'LAB';
 export type SemesterTerm = 'FALL' | 'SPRING' | 'BOTH';
 
 export interface ContactHours {

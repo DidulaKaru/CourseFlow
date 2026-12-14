@@ -72,7 +72,7 @@ Course codes can't be changed. They identify the course everywhere, including in
 
 ### Course types
 
-Every course is one of **Core**, **Technical elective**, **General elective**, **Lab** or **Capstone**. Students must take core, lab and capstone courses, and choose among the electives. General electives are the humanities and management (`IS`) courses; technical electives are the engineering electives. Administrators set the type under **Edit details**, and lecturers set it when reviewing a syllabus.
+Every course is one of **Core**, **Technical elective**, **General elective**, or **Lab**. A project or capstone course is a core course. Students must take core and lab courses, and choose among the electives. General electives are the humanities and management (`IS`) courses; technical electives are the engineering electives. Administrators set the type under **Edit details**, and lecturers set it when reviewing a syllabus.
 
 ### Replacing the catalog (administrators)
 

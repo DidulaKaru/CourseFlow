@@ -18,7 +18,6 @@ const TYPE_FILTERS: { label: string; value: 'ALL' | CourseType }[] = [
     { label: 'Technical electives', value: 'TECHNICAL_ELECTIVE' },
     { label: 'General electives', value: 'GENERAL_ELECTIVE' },
     { label: 'Lab', value: 'LAB' },
-    { label: 'Capstone', value: 'CAPSTONE' },
 ];
 
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
@@ -148,7 +147,7 @@ export function CourseSearchModal({ isOpen, onClose, onSelectCourse }: CourseSea
                                 aria-pressed={isActive}
                                 className={`inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-medium transition-colors ${FOCUS_RING} ${
                                     isActive
-                                        ? 'border-accent bg-accent text-white'
+                                        ? 'border-accent bg-accent text-on-accent'
                                         : 'border-line bg-surface text-ink hover:bg-surface-muted'
                                 }`}
                             >

@@ -38,14 +38,6 @@ export default function App() {
         };
     }, [activeProgramId, loadProgram]);
 
-    // The department accent tokens in index.css switch on this attribute (ce teal, ee orange).
-    useEffect(() => {
-        if (typeof document !== 'undefined') {
-            document.documentElement.dataset.department =
-                activeProgramId === 'electrical-eng' ? 'ee' : 'ce';
-        }
-    }, [activeProgramId]);
-
     // Phones open on the semester list; the prerequisite map is an optional view there.
     useEffect(() => {
         if (typeof window !== 'undefined' && window.innerWidth < 768) {

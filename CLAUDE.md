@@ -81,7 +81,7 @@ backend/app/
   services/                    parser, OCR, Gemini client, extractor, AST synthesizer, ingestion
   core/config.py               settings; DATA_PROGRAMS_DIR resolves backend/data → frontend/src/data → container path
   schemas/                     Pydantic DTOs, camelCase aliases (to_camel) mirroring types/curriculum.ts 1:1
-  models/, alembic/            SQLAlchemy models and migrations (0001 initial, 0002 courses.updated_at, 0003 extraction_jobs, 0004 job document, 0005 baskets, staff_accounts and the GE/TE split)
+  models/, alembic/            SQLAlchemy models and migrations (0001 initial, 0002 courses.updated_at, 0003 extraction_jobs, 0004 job document, 0005 baskets, staff_accounts and the GE/TE split, 0006 capstone becomes core)
 backend/data/programs/*.json   copy of the frontend catalogs (used by serverless deploys)
 ```
 
@@ -92,7 +92,7 @@ Each slice has a `CONTEXT.md` with deeper detail.
 **Zero regressions.** Every past fix is a contract. Run the tests before you change anything. Every bug fix ships with a regression test in a `__tests__/` folder next to the code (backend tests go in `backend/tests/`). Don't weaken an existing assertion to make a change pass.
 
 **Canvas camera (`CurriculumCanvas.tsx`):**
-- `<ReactFlow>` always gets a finite `translateExtent = useMemo(() => calculateCanvasTranslateExtent(layout), [layout])`. Never remove it and never make it infinite. The defaults in `viewport.ts` are top 100, bottom 200 and horizontal 120 px of padding. `minY` is floored just above Semester 1 and `maxY` is ceiled just below the last semester.
+- `<ReactFlow>` always gets a finite `translateExtent = useMemo(() => calculateCanvasTranslateExtent(layout), [layout])`. Never remove it and never make it infinite. The defaults in `viewport.ts` are top 100, bottom 448 (clears the minimap) and horizontal 120 px of padding. `minY` is floored just above Semester 1 and `maxY` is ceiled just below the last semester.
 - The canvas keeps `panOnScroll`, `panOnScrollMode={PanOnScrollMode.Vertical}`, `zoomOnScroll={false}`, `zoomOnPinch` and `panOnDrag`.
 - Mobile (< 640px) uses `getResponsiveViewport(window.innerWidth)`: zoom of about 0.22–0.28 (floor 0.15) and 16px margins. Nodes are never draggable (`nodesDraggable={false}`), so a touch drag that starts on a course pans the map.
 
@@ -105,7 +105,7 @@ Each slice has a `CONTEXT.md` with deeper detail.
 - A multi-semester course is a single entity with a `creditDistribution: [{ semesterIndex, creditsAllocated }]`. Never create split codes like `CE4001_A`/`_B`.
 - Prerequisite AST node types are `AND`, `OR`, `COURSE` and `CREDIT_THRESHOLD` (with `minCredits >= 0`). Both evaluators stop at `depth > 20`. Keep the TS and Python evaluators behaviorally identical.
 - Never hand-edit course codes, titles or credits in the catalog JSON. The database is the source of truth (ADR-003): staff change the curriculum in the portal, and `backend/scripts/export_catalog.py` writes it back into both JSON files for a human-approved `data(...)` PR (`CF_ALLOW_CATALOG_EDIT=1`). The JSON shipped today is mock data that will be replaced this way.
-- Course types are `CORE`, `TECHNICAL_ELECTIVE`, `GENERAL_ELECTIVE`, `LAB` and `CAPSTONE`. Use `isElective` (TS) / `is_elective` (Python), never a comparison with one elective type. A credit basket belongs to one program, and a course counts toward at most one basket. Graduation needs the credit total and every basket; `calculateBasketProgress` and `basket_progress` must agree (ADR-003).
+- Course types are `CORE`, `TECHNICAL_ELECTIVE`, `GENERAL_ELECTIVE` and `LAB`. A capstone or year-long project is a `CORE` course; there is no `CAPSTONE` type (migration `0006`). Use `isElective` (TS) / `is_elective` (Python), never a comparison with one elective type. A credit basket belongs to one program, and a course counts toward at most one basket. Graduation needs the credit total and every basket; `calculateBasketProgress` and `basket_progress` must agree (ADR-003).
 - **The program JSON exists in two places**: `frontend/src/data/programs/` and `backend/data/programs/`. They are currently byte-identical. Change both together, or the deployed backend will drift from the UI. They seed the database (`seed_db.py`) and are the fallback when it is unreachable.
 - If you change the schema, update `types/curriculum.ts`, the Pydantic schemas and the generated `api.ts` together.
 
@@ -124,7 +124,7 @@ Each slice has a `CONTEXT.md` with deeper detail.
 - **Phone first.** Design at 375px (minimum 320px), then enhance for desktop. Most students use phones. Below 768px the semester list (`SemesterFeed`) is the default, and details open in a bottom sheet.
 - **Mobile rules.** Touch targets are at least 44px, body text 16px, nothing below 12px, no horizontal scroll and no hover-only affordances. Primary actions sit in the thumb zone, with safe-area insets. Use `min-h-dvh`, not `h-screen`. Never disable pinch zoom.
 - **Look.** Warm light surfaces (`bg-canvas`, `bg-surface`, `border-line`, `text-ink*`), `rounded-2xl` cards, `rounded-xl` buttons, `rounded-full` chips and gentle `shadow-sm`. Use Plus Jakarta Sans for headings and Inter for body text, in sentence case. Don't design dark-first, and don't use glows, gradients or emoji (use Lucide icons).
-- **Tokens only.** Never put raw hex in classes. The department accent (`bg-accent`, `text-accent-strong`, `bg-accent-soft`) switches on `document.documentElement.dataset.department`: `ce` is teal `#0F766E` and `ee` is orange `#C2410C`.
+- **Tokens only.** Never put raw hex in classes. One teal accent (`bg-accent`, `text-accent-strong`, `bg-accent-soft`) serves both programs. Put `text-on-accent` on an accent fill, never `text-white` (the dark theme's accent is light). Course types are blue (Core), orange (TE) and magenta (GE), far apart so the card stripes read at a glance.
 - **States** pair color, an icon and a label (*Completed*, *Planned*, *Needs CO2210*). Copy is friendly and specific, and catalog strings stay verbatim.
 - **Migration.** The screens have moved to the new system. The `ui-migration` check holds **new or changed lines** to it (no legacy tokens, raw hex or sub-12px text).
 - **Dark theme** is opt-in and token-only (`core/theme.ts`); components never use `dark:` variants.

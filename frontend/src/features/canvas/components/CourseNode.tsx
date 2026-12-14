@@ -29,7 +29,6 @@ const TYPE_STRIPES: Record<CourseType, string> = {
     CORE: 'bg-type-core',
     TECHNICAL_ELECTIVE: 'bg-type-technical',
     GENERAL_ELECTIVE: 'bg-type-general',
-    CAPSTONE: 'bg-type-capstone',
     LAB: 'bg-type-lab',
 };
 

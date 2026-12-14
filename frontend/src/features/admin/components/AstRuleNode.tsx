@@ -150,7 +150,7 @@ export function AstRuleNode({ node, path, actions, issues, courseListId, courseT
                             aria-checked={operator === option}
                             onClick={() => actions.setOperator(path, option)}
                             className={`min-h-11 rounded-lg px-3 text-sm font-medium ${FOCUS_RING} ${
-                                operator === option ? 'bg-accent text-white' : 'text-ink hover:bg-surface-muted'
+                                operator === option ? 'bg-accent text-on-accent' : 'text-ink hover:bg-surface-muted'
                             }`}
                         >
                             {OPERATOR_LABELS[option]} <span className="tabular-nums">({option})</span>

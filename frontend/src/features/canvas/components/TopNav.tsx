@@ -292,7 +292,7 @@ export const TopNav = memo(function TopNav({
                 <div className="flex min-h-14 items-center gap-2 px-3 py-1.5 sm:gap-3 sm:px-6">
                     <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3" data-testid="top-nav-leading">
                         <div className="hidden shrink-0 items-center gap-2 md:flex">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-white">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-on-accent">
                                 <GraduationCap className="h-5 w-5" aria-hidden="true" />
                             </span>
                             <span className="sr-only font-display text-base font-bold text-ink 2xl:not-sr-only">CourseFlow</span>

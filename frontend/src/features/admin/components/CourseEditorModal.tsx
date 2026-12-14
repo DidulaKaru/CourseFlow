@@ -500,7 +500,7 @@ export function CourseEditorDialog({ course, catalog, programId, onClose, onSave
                             <button
                                 type="submit"
                                 disabled={isSaving}
-                                className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`}
+                                className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-on-accent disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`}
                             >
                                 {isSaving && (
                                     <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />

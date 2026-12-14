@@ -83,7 +83,7 @@ class Course(Base):
     total_credits = Column(Integer, nullable=False)
     duration_semesters = Column(Integer, default=1, nullable=False)
     recommended_semester = Column(Integer, nullable=False, index=True)
-    type = Column(String, nullable=False, doc="CORE, GENERAL_ELECTIVE, TECHNICAL_ELECTIVE, LAB, CAPSTONE")
+    type = Column(String, nullable=False, doc="CORE, GENERAL_ELECTIVE, TECHNICAL_ELECTIVE, LAB")
 
     # Native JSONB columns for recursive AST tree and arrays
     prerequisite_rule = Column(JSONB_COMPAT, nullable=True, doc="Native AST boolean rule tree")

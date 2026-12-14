@@ -24,7 +24,7 @@ You are CourseFlow's design critic. The product is a friendly, inviting study pl
    - Uses `min-h-dvh`, not `h-screen`.
 2. **Clarity.** Can a student tell what they can take next and why within seconds? Is there one primary action per screen? Is the hierarchy clear through size and weight? Are cards uncluttered (at most two chips)?
 3. **Friendliness and fidelity.**
-   - Uses tokens only (`bg-canvas`, `bg-surface`, `border-line`, `text-ink*`, `accent*`, status colors) with no raw hex, so both CE teal and EE orange work.
+   - Uses tokens only (`bg-canvas`, `bg-surface`, `border-line`, `text-ink*`, `accent*`, status colors) with no raw hex, so the light and dark themes both work, and `text-on-accent` (not `text-white`) on accent fills.
    - Soft radius (`rounded-2xl` cards, `rounded-xl` buttons, `rounded-full` chips) and gentle shadows.
    - No dark backgrounds, glows, gradients or emoji.
 4. **States.** Completed, planned, available, locked and retake each use color, icon and label. Empty, loading and error states exist and offer a next step. Hover, focus-visible, active and disabled all look intentional.

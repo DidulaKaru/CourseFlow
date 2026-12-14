@@ -89,4 +89,15 @@ describe.each(['computer-eng', 'electrical-eng'])('CurriculumCanvas hover (%s)',
         expect(bar.parentElement?.querySelector('.react-flow')).not.toBeNull();
         expect(bar.contains(document.querySelector('.react-flow'))).toBe(false);
     });
+
+    // Regression: the 200x150 minimap left empty bands on both sides of a tall, narrow curriculum and wasted space.
+    // It is now small, thin and tall; viewport.test.ts keeps the bottom padding large enough to clear it.
+    it('draws a small thin, tall minimap', () => {
+        renderCanvas();
+        const minimap = document.querySelector('[data-testid="rf__minimap"]') as HTMLElement;
+        const width = Number.parseInt(minimap.style.width, 10);
+        const height = Number.parseInt(minimap.style.height, 10);
+        expect(width).toBeLessThan(height / 2);
+        expect(height).toBeLessThanOrEqual(220);
+    });
 });

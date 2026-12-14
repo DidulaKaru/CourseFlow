@@ -112,7 +112,7 @@ export function StaffSignInPage() {
                         <button
                             type="submit"
                             disabled={isSubmitting || username.trim() === '' || password === ''}
-                            className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-base font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`}
+                            className={`flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-base font-semibold text-on-accent disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`}
                         >
                             {isSubmitting && (
                                 <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />

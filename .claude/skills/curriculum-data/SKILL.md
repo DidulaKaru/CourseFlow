@@ -22,7 +22,7 @@ The catalogs are official university data and the source of truth for the studen
 ## Adding a program
 
 1. Add the JSON to both directories.
-2. Register it in `frontend/src/data/mockCourses.ts` (`PROGRAMS`, `AVAILABLE_PROGRAMS`), and add a department theme in CSS if it's a new department (`data-department`). Check the backend program listing picks it up (`backend/app/api/v1/endpoints/programs.py`).
+2. Register it in `frontend/src/data/mockCourses.ts` (`PROGRAMS`, `AVAILABLE_PROGRAMS`). Check the backend program listing picks it up (`backend/app/api/v1/endpoints/programs.py`).
 3. Add tests: the loader test in `frontend/src/data/__tests__/` and `backend/tests/test_programs.py` for the new id. The layout must stay within `maxColumns: 5` per semester, so test that the densest semester lays out.
 4. Update the planner store only if the shape changes (it's partitioned by program id already).
 

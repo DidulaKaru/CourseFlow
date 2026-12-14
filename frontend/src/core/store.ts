@@ -53,7 +53,6 @@ const FILTER_COURSE_TYPES: readonly FilterCourseType[] = [
     'TECHNICAL_ELECTIVE',
     'GENERAL_ELECTIVE',
     'LAB',
-    'CAPSTONE',
 ];
 
 export interface PlannerState {
@@ -127,9 +126,9 @@ export function createDefaultPlan(programId: string, name = 'Default Plan'): Stu
 
 /**
  * Calculates credit allocation for a specific semester window, accounting for:
- * 1. Mandatory modules (CORE, LAB, CAPSTONE)
+ * 1. Mandatory modules (CORE, LAB)
  * 2. Selected elective modules only
- * 3. Multi-semester credit distribution arrays (e.g. capstone 3+3 credits)
+ * 3. Multi-semester credit distribution arrays (e.g. a year-long project, 3+3 credits)
  */
 export function calculateSemesterCredits(
     semesterIndex: number,
@@ -178,7 +177,7 @@ export function calculateTotalPlannedCredits(
                 totalCredits += course.totalCredits;
             }
         } else {
-            // Mandatory CORE, LAB, CAPSTONE
+            // Mandatory CORE, LAB
             totalCredits += course.totalCredits;
         }
     }
@@ -233,7 +232,7 @@ export function calculateGraduationProgress(
                 electiveCredits += course.totalCredits;
             }
         } else {
-            // Mandatory CORE, LAB, CAPSTONE
+            // Mandatory CORE, LAB
             coreCredits += course.totalCredits;
         }
     }

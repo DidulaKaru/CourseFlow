@@ -108,7 +108,6 @@ describe('CourseNode Component (CF-112)', () => {
         ['CORE', 'Core', 'type-core'],
         ['TECHNICAL_ELECTIVE', 'TE', 'type-technical'],
         ['GENERAL_ELECTIVE', 'GE', 'type-general'],
-        ['CAPSTONE', 'Capstone', 'type-capstone'],
         ['LAB', 'Lab', 'type-lab'],
     ] as const)('colors the %s stripe with its own type token and prints no tag', (type, label, token) => {
         const { container, cleanup } = setupNodeContainer({ type });
@@ -126,7 +125,7 @@ describe('CourseNode Component (CF-112)', () => {
             title: 'Comprehensive Design Project',
             totalCredits: 6,
             durationSemesters: 2,
-            type: 'CAPSTONE',
+            type: 'CORE',
         });
 
         expect(container.textContent).toContain('6 cr · 2 semesters');
@@ -237,7 +236,7 @@ describe('CourseNode Component (CF-112)', () => {
         }
     );
 
-    it.each(['CORE', 'CAPSTONE'] as const)('keeps a %s course opaque because it is always in the plan', (type) => {
+    it.each(['CORE', 'LAB'] as const)('keeps a %s course opaque because it is always in the plan', (type) => {
         const { container, cleanup } = setupNodeContainer({ type });
         const card = container.querySelector('[role="article"]') as HTMLDivElement;
 
