@@ -27,8 +27,8 @@ Rules:
 - code: two to four letters followed by three to five digits, e.g. "EE2201". Remove spaces.
 - totalCredits: a whole number from 1 to 12, for the entire course.
 - courseType: CORE (compulsory), TECHNICAL_ELECTIVE (optional engineering or technical course), GENERAL_ELECTIVE \
-(optional management, humanities, language or arts course), LAB (laboratory course) or CAPSTONE (final year or \
-undergraduate project).
+(optional management, humanities, language or arts course) or LAB (laboratory course). A final year or \
+undergraduate project is CORE.
 - durationSemesters: 1 unless the document says the course spans several semesters or a full year.
 - recommendedSemester: the first semester of the course, 1 to 8.
 - offeredSemesters: FALL for odd or first semesters, SPRING for even or second semesters, BOTH when offered in either.
@@ -81,7 +81,7 @@ Prerequisites: at least 90 credits""",
             "description": "A year-long individual project spanning semesters 7 and 8 with 6 total credits.",
             "totalCredits": 6,
             "durationSemesters": 2,
-            "courseType": "CAPSTONE",
+            "courseType": "CORE",
             "offeredSemesters": ["FALL"],
             "recommendedSemester": 7,
             "corequisites": [],

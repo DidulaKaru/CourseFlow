@@ -12,7 +12,7 @@ CourseFlow is a friendly study planner that's on the student's side, and most st
 ## Work order
 
 1. **Start at 375px.** Sketch the mobile layout first (what's on screen, where the thumb goes, what scrolls). Then check 320px and widen to desktop. Desktop adds; it never replaces.
-2. **Use tokens only:** `bg-canvas`, `bg-surface`, `bg-surface-muted`, `border-line`, `text-ink`, `text-ink-muted`, `text-ink-subtle`, plus `accent`, `accent-strong`, `accent-soft` and `success`/`warning`/`danger` (with `-soft` variants). No raw hex in classes (`bg-[#...]`), because that breaks the department theming.
+2. **Use tokens only:** `bg-canvas`, `bg-surface`, `bg-surface-muted`, `border-line`, `text-ink`, `text-ink-muted`, `text-ink-subtle`, plus `accent`, `accent-strong`, `accent-soft` and `success`/`warning`/`danger` (with `-soft` variants). No raw hex in classes (`bg-[#...]`), because that breaks the dark theme. Text on an accent fill is `text-on-accent`, never `text-white`.
 3. **Reuse before building.** Check `frontend/src/features/**/components/` for an existing card, chip, sheet or button pattern. If the component is still legacy-styled, migrate it with the table in design-philosophy.md section 10 rather than copying the old classes.
 4. **If you touch a legacy line, migrate it.** The `ui-migration` check rejects legacy tokens (`constellation-*`, `star-pip`, `font-serif`, Cinzel, `skyrim-*`), raw hex class values and sub-12px text on new or changed lines. Use `cf-allow: <reason>` only for a real exception, such as a third-party style override.
 
@@ -47,7 +47,7 @@ CourseFlow is a friendly study planner that's on the student's side, and most st
 
 ## Done checklist
 
-- [ ] Checked at 375px and 320px first, then desktop, in both CE (teal) and EE (orange).
+- [ ] Checked at 375px and 320px first, then desktop, for both programs (CE and EE) and in the light and dark themes.
 - [ ] Touch targets are at least 44px, body text 16px, no horizontal scroll, and safe areas are respected.
 - [ ] States use color, icon and label. Copy is friendly and specific.
 - [ ] `python scripts/check_invariants.py --only ui,ui-migration` passes.

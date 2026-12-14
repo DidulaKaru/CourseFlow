@@ -36,7 +36,7 @@ function RowAction({ entry }: { entry: UploadEntry }) {
         return (
             <a
                 href={misReviewHash(job.jobId)}
-                className={`inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-accent px-4 text-sm font-semibold text-white ${FOCUS_RING}`}
+                className={`inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent ${FOCUS_RING}`}
             >
                 <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
                 Review extraction

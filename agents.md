@@ -55,7 +55,7 @@ In unconstrained graph viewports, scrolling up with a mouse wheel or trackpad pa
 3. **Bottom Boundary Clamping (`maxY`):**
    - `maxY` is strictly bounded right below Semester 8 (or the final curriculum term):
      $$\text{maxY} = \lceil (\text{lastSemester.y} + \text{lastSemester.height}) + \text{bottomPadding} \rceil$$
-   - Users can scroll smoothly through all 8 semesters, but scrolling **stops immediately** below the capstone project row. The camera can never scroll into an empty void below the graph.
+   - Users can scroll smoothly through all 8 semesters, but scrolling **stops immediately** below the last semester's courses. The camera can never scroll into an empty void below the graph.
 
 4. **Horizontal Boundary Clamping (`minX`, `maxX`):**
    - The horizontal bounds encompass the 5-column curriculum content width ($1360\text{px}$) with standard breathing margins ($100\text{px} - 120\text{px}$), preventing horizontal drift into outer space.
@@ -91,8 +91,8 @@ The Skyrim perk-constellation theme is **retired**: users found it too hostile. 
 - **Preserve Academic Strings Verbatim:** course codes (`CO544`), official module titles and credit numbers are formal university catalog data. Never edit, rephrase or translate them.
 - **Accessibility:** WCAG AA contrast, keyboard parity, visible focus, and `prefers-reduced-motion` respected.
 
-### Department themes
-The accent switches on `document.documentElement.dataset.department`: **CE** is teal (`#0F766E`) and **EE** is warm orange (`#C2410C`). Components use only the `accent` / `accent-strong` / `accent-soft` utilities.
+### Accent
+Both programs share one teal accent (`#0F766E`). Components use only the `accent` / `accent-strong` / `accent-soft` utilities, and `text-on-accent` for text on an accent fill.
 
 ### Migration
 The screens have moved to the new system. `scripts/check_invariants.py` (`ui-migration`) holds **new or changed lines** to it, so legacy styling cannot return (see the mapping table in design-philosophy.md section 10).

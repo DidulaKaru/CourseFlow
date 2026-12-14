@@ -261,7 +261,7 @@ describe('Local-First Multi-Plan Zustand Store (Step 1 & Step 2)', () => {
             createCourse('CAPSTONE', 7, {
                 totalCredits: 6,
                 durationSemesters: 2,
-                type: 'CAPSTONE',
+                type: 'CORE',
                 creditDistribution: [
                     { semesterIndex: 7, creditsAllocated: 3 },
                     { semesterIndex: 8, creditsAllocated: 3 },

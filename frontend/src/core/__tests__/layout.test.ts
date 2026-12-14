@@ -193,7 +193,7 @@ describe('Deterministic Top-to-Bottom Swimlane Layout Mathematical Engine', () =
                 title: 'Comprehensive Design Project',
                 durationSemesters: 2,
                 totalCredits: 6,
-                type: 'CAPSTONE',
+                type: 'CORE',
                 creditDistribution: [
                     { semesterIndex: 7, creditsAllocated: 3 },
                     { semesterIndex: 8, creditsAllocated: 3 },

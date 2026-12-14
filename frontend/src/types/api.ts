@@ -983,7 +983,7 @@ export interface components {
             totalCredits: number;
             /**
              * Durationsemesters
-             * @description Duration in semesters (1 standard, 2+ capstone/spanning)
+             * @description Duration in semesters (1 standard, 2+ spanning)
              * @default 1
              */
             durationSemesters: number;
@@ -1210,7 +1210,7 @@ export interface components {
             totalCredits: number;
             /**
              * Durationsemesters
-             * @description Duration in semesters (1 standard, 2+ capstone/spanning)
+             * @description Duration in semesters (1 standard, 2+ spanning)
              * @default 1
              */
             durationSemesters: number;
@@ -1374,7 +1374,7 @@ export interface components {
          * @description Course classification. Electives are either general (GE) or technical (TE).
          * @enum {string}
          */
-        CourseType: "CORE" | "GENERAL_ELECTIVE" | "TECHNICAL_ELECTIVE" | "LAB" | "CAPSTONE";
+        CourseType: "CORE" | "GENERAL_ELECTIVE" | "TECHNICAL_ELECTIVE" | "LAB";
         /**
          * CourseUpdate
          * @description Full replacement of a course's editable fields (PUT).

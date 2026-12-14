@@ -35,7 +35,7 @@ Neon provides 0.5 GiB of storage, autoscaling compute, and native connection poo
    ```
 
 ### Step 3: Create the Schema and Seed Data
-Schema changes ship as Alembic revisions (`0001_initial_curriculum_tables` through `0005_baskets_and_accounts`). From your local terminal, point `DATABASE_URL` at your Neon database:
+Schema changes ship as Alembic revisions (`0001_initial_curriculum_tables` through `0006_retire_capstone_type`). From your local terminal, point `DATABASE_URL` at your Neon database:
 
 ```powershell
 $env:DATABASE_URL="postgresql://neondb_owner:npg_password@ep-cool-fog-12345678-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require"
@@ -190,7 +190,7 @@ Once both services are deployed:
 1. Open `https://<your-project>.pages.dev`.
 2. Verify that the curriculum canvas renders with the 8-semester layout (and the semester list on a phone-width window).
 3. Test vertical scrolling: confirm that the canvas stops cleanly above Semester 1 and below Semester 8 without drifting into the void.
-4. Toggle between Computer Engineering and Electrical Engineering to verify theme switching (`data-department="ce"` teal / `data-department="ee"` orange).
+4. Toggle between Computer Engineering and Electrical Engineering, and between the light and dark themes, to check that both programs render with the shared teal accent.
 5. Open a course: verify its description, prerequisites, what it unlocks and, for an elective, the **Add to plan** button.
 6. Download the plan as a PDF and open it.
 7. Staff portal check: open `/#/admin`, sign in and confirm the overview loads (see `ADMIN_PORTAL_GUIDE.md`).

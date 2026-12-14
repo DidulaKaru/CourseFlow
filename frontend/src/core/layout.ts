@@ -189,7 +189,7 @@ export function extractPrerequisiteCourseIds(rule: PrerequisiteRule | null): str
 
 /**
  * Priority weighting for course types when resolving initial placement:
- * CORE (0) -> LAB (1) -> CAPSTONE (2) -> TECHNICAL_ELECTIVE (3) -> GENERAL_ELECTIVE (4).
+ * CORE (0) -> LAB (1) -> TECHNICAL_ELECTIVE (2) -> GENERAL_ELECTIVE (3).
  */
 export function getCourseTypePriority(type: Course['type']): number {
     switch (type) {
@@ -197,14 +197,12 @@ export function getCourseTypePriority(type: Course['type']): number {
             return 0;
         case 'LAB':
             return 1;
-        case 'CAPSTONE':
-            return 2;
         case 'TECHNICAL_ELECTIVE':
-            return 3;
+            return 2;
         case 'GENERAL_ELECTIVE':
-            return 4;
+            return 3;
         default:
-            return 5;
+            return 4;
     }
 }
 
@@ -276,7 +274,7 @@ export function orderCoursesByBarycenter(
             }
 
             bucket.sort((a, b) => {
-                // Priority 1: Course Type (CORE first, then LAB, CAPSTONE, ELECTIVE)
+                // Priority 1: Course Type (CORE first, then LAB, then electives)
                 const priorityDiff = getCourseTypePriority(a.type) - getCourseTypePriority(b.type);
                 if (priorityDiff !== 0) return priorityDiff;
 

@@ -234,7 +234,7 @@ export function AccountsPage() {
                     <button
                         type="submit"
                         disabled={pageState.status !== 'ready' || isSaving}
-                        className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto ${FOCUS_RING}`}
+                        className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto ${FOCUS_RING}`}
                     >
                         {isSaving ? (
                             <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />

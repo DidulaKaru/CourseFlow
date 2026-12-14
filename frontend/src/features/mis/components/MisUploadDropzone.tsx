@@ -66,7 +66,7 @@ export function MisUploadDropzone({ onFiles }: MisUploadDropzoneProps) {
             <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
                 Choose files
             </button>

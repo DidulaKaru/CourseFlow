@@ -66,7 +66,7 @@ def catalog(db_session: Session) -> Session:
         total_credits=6,
         duration_semesters=2,
         recommended_semester=7,
-        type="CAPSTONE",
+        type="CORE",
         offered_semesters=["BOTH"],
         prerequisite_rule={
             "type": "AND",

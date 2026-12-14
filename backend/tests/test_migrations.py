@@ -173,3 +173,22 @@ def test_baskets_accounts_migration_splits_electives_and_round_trips(tmp_path: P
     with sqlite3.connect(database) as connection:
         types = dict(connection.execute("SELECT id, type FROM courses"))
         assert types == {"IS4224": "ELECTIVE", "EE5211": "ELECTIVE", "EE1101": "CORE"}
+
+
+def test_retire_capstone_migration_turns_capstones_into_core(tmp_path: Path):
+    """0006 retires CAPSTONE: a capstone is a core module, and no other course type changes."""
+    database = tmp_path / "capstone.db"
+
+    alembic(database, "upgrade", "0005_baskets_and_accounts")
+    with sqlite3.connect(database) as connection:
+        for code, course_type in (("EC7802", "CAPSTONE"), ("EE5211", "TECHNICAL_ELECTIVE"), ("EE1101", "CORE")):
+            connection.execute(
+                "INSERT INTO courses (id, code, title, description, total_credits, duration_semesters, "
+                "recommended_semester, type, corequisites, offered_semesters) "
+                f"VALUES ('{code}', '{code}', 'Course', '', 2, 1, 4, '{course_type}', '[]', '[]')"
+            )
+
+    alembic(database, "upgrade", "head")
+    with sqlite3.connect(database) as connection:
+        types = dict(connection.execute("SELECT id, type FROM courses"))
+    assert types == {"EC7802": "CORE", "EE5211": "TECHNICAL_ELECTIVE", "EE1101": "CORE"}

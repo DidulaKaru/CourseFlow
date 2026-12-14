@@ -86,7 +86,7 @@ function NotPermittedPanel({ page }: { page: PortalPage }) {
                 <p className="mt-2 text-base text-ink-muted">{body}</p>
                 <a
                     href={ADMIN_HASH}
-                    className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-base font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-base font-semibold text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                     Back to the overview

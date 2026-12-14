@@ -84,7 +84,7 @@ describe('Curriculum Data Integrity Automated Audit', () => {
             });
 
             it('adheres to recognized course classification types', () => {
-                const validTypes = new Set(['CORE', 'TECHNICAL_ELECTIVE', 'GENERAL_ELECTIVE', 'LAB', 'CAPSTONE']);
+                const validTypes = new Set(['CORE', 'TECHNICAL_ELECTIVE', 'GENERAL_ELECTIVE', 'LAB']);
                 prog.courses.forEach((c) => {
                     expect(validTypes.has(c.type)).toBe(true);
                 });

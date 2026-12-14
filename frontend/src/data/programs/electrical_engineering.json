@@ -2496,7 +2496,7 @@
           "creditsAllocated": 4
         }
       ],
-      "type": "CAPSTONE",
+      "type": "CORE",
       "prerequisiteRule": {
         "type": "AND",
         "children": [

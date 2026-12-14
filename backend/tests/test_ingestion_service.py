@@ -149,7 +149,7 @@ def test_a_new_ce_capstone_is_written_with_its_credit_split(seeded: Session, job
         seeded,
         job,
         review(programId="computer-eng", code="CE7999", totalCredits=6, durationSemesters=2, recommendedSemester=7,
-               type="CAPSTONE", creditDistribution=split),
+               type="CORE", creditDistribution=split),
     )
     rows = [row for row in snapshot(seeded)["distributions"] if row[0] == "CE7999"]
     assert rows == [("CE7999", 7, 3), ("CE7999", 8, 3)]

@@ -192,7 +192,7 @@ export function evaluatePrerequisiteWithDiagnostics(
  * Evaluates course prerequisites within a prospective degree planning context.
  *
  * Rules:
- * a) Mandatory courses (CORE, LAB, CAPSTONE) with recommendedSemester < course.recommendedSemester are satisfied.
+ * a) Mandatory courses (CORE, LAB) with recommendedSemester < course.recommendedSemester are satisfied.
  * b) Elective courses in selectedElectiveIds with recommendedSemester < course.recommendedSemester are satisfied.
  * c) If recommendedSemester is equal or undefined, checks if the course is in the planned set.
  * d) For CREDIT_THRESHOLD rules, checks if total planned credits in semesters strictly prior to
@@ -236,7 +236,7 @@ export function evaluatePlannedPrerequisite(
             return selectedElectiveSet.has(targetCourseId);
         }
 
-        const isMandatory = target.type === 'CORE' || target.type === 'LAB' || target.type === 'CAPSTONE';
+        const isMandatory = target.type === 'CORE' || target.type === 'LAB';
         const isSelectedElective = selectedElectiveSet.has(target.id) || selectedElectiveSet.has(target.code);
         const isInPlannedSet = isMandatory || isSelectedElective;
 
@@ -265,7 +265,7 @@ export function evaluatePlannedPrerequisite(
     let priorPlannedCredits = 0;
 
     for (const c of allProgramCourses) {
-        const isMandatory = c.type === 'CORE' || c.type === 'LAB' || c.type === 'CAPSTONE';
+        const isMandatory = c.type === 'CORE' || c.type === 'LAB';
         const isSelected = selectedElectiveSet.has(c.id) || selectedElectiveSet.has(c.code);
         if (!isMandatory && !isSelected) {
             continue;

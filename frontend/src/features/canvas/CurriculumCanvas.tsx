@@ -58,16 +58,19 @@ const MINIMAP_TYPE_COLORS: Record<CourseType, string> = {
     CORE: 'var(--color-type-core)',
     TECHNICAL_ELECTIVE: 'var(--color-type-technical)',
     GENERAL_ELECTIVE: 'var(--color-type-general)',
-    CAPSTONE: 'var(--color-type-capstone)',
     LAB: 'var(--color-type-lab)',
 };
+
+// The curriculum is about 1280 x 3000 px (five columns, eight semesters stacked), so a small thin tall box
+// matches its shape; the 200x150 default left empty bands on both sides. With its 8px margin it is 224px tall,
+// which the extra bottom padding in viewport.ts keeps clear of the last row.
+const MINIMAP_SIZE = { width: 88, height: 208 } as const;
 
 // Lab has no courses in either catalog yet, so the legend lists only the types students will see.
 const LEGEND_TYPES = [
     { label: 'Core', title: 'Core', stripe: 'bg-type-core' },
     { label: 'TE', title: 'Technical elective', stripe: 'bg-type-technical' },
     { label: 'GE', title: 'General elective', stripe: 'bg-type-general' },
-    { label: 'Capstone', title: 'Capstone', stripe: 'bg-type-capstone' },
 ] as const;
 
 function getMiniMapNodeColor(node: AnyCanvasNode): string {
@@ -297,7 +300,7 @@ function InnerCurriculumCanvas({
                         <button
                             type="button"
                             onClick={() => openCourseDrawer(activeCourse)}
-                            className={`${HUD_BUTTON} shrink-0 border-accent bg-accent px-3 text-white hover:bg-accent-strong hover:text-white`}
+                            className={`${HUD_BUTTON} shrink-0 border-accent bg-accent px-3 text-on-accent hover:bg-accent-strong hover:text-on-accent`}
                             title="Open full course details"
                         >
                             Details
@@ -344,12 +347,13 @@ function InnerCurriculumCanvas({
                     <MiniMap
                         nodeColor={getMiniMapNodeColor}
                         nodeStrokeWidth={0}
-                        nodeBorderRadius={8}
+                        nodeBorderRadius={3}
                         zoomable
                         pannable
+                        style={MINIMAP_SIZE}
                         bgColor="var(--color-surface)"
                         maskColor="color-mix(in srgb, var(--color-ink) 6%, transparent)"
-                        className={`!overflow-hidden !rounded-2xl !border !border-line !shadow-sm ${
+                        className={`!m-2 !overflow-hidden !rounded-xl !border !border-line !shadow-sm ${
                             showMobileRadar ? '!block' : '!hidden md:!block'
                         }`}
                     />

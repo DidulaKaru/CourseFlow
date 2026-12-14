@@ -83,7 +83,6 @@ class CourseType(str, Enum):
     GENERAL_ELECTIVE = "GENERAL_ELECTIVE"
     TECHNICAL_ELECTIVE = "TECHNICAL_ELECTIVE"
     LAB = "LAB"
-    CAPSTONE = "CAPSTONE"
 
 
 # Students choose these; every other type is part of the fixed plan.
@@ -132,7 +131,7 @@ class Course(CamelModel):
         default=1,
         ge=1,
         le=8,
-        description="Duration in semesters (1 standard, 2+ capstone/spanning)",
+        description="Duration in semesters (1 standard, 2+ spanning)",
     )
     recommended_semester: int = Field(
         ..., ge=1, le=8, description="Recommended semester: 1 through 8"

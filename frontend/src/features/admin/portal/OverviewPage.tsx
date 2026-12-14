@@ -82,7 +82,7 @@ export function OverviewPage() {
                         {canUpload && (
                             <a
                                 href={MIS_UPLOADS_HASH}
-                                className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-base font-semibold text-white ${FOCUS_RING}`}
+                                className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-base font-semibold text-on-accent ${FOCUS_RING}`}
                             >
                                 <FileUp className="h-5 w-5" aria-hidden="true" />
                                 Upload a syllabus

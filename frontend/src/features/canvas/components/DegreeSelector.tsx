@@ -25,14 +25,6 @@ export function DegreeSelector({
 
     const activeProgram = programs.find((p) => p.id === activeProgramId) || programs[0];
 
-    // Sync root dataset attribute on program change
-    useEffect(() => {
-        if (typeof document !== 'undefined') {
-            document.documentElement.dataset.department =
-                activeProgramId === 'electrical-eng' ? 'ee' : 'ce';
-        }
-    }, [activeProgramId]);
-
     // Close on click outside or Escape key
     useEffect(() => {
         const handleClickOutside = (e: MouseEvent) => {
@@ -55,10 +47,6 @@ export function DegreeSelector({
 
     const handleSelect = (nextId: string) => {
         setActiveProgram(nextId);
-        if (typeof document !== 'undefined') {
-            document.documentElement.dataset.department =
-                nextId === 'electrical-eng' ? 'ee' : 'ce';
-        }
         onChange?.(nextId);
         setIsOpen(false);
     };

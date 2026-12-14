@@ -29,7 +29,7 @@ const courseSchema = z.object({
     durationSemesters: z.number().int(),
     recommendedSemester: z.number().int(),
     creditDistribution: z.array(z.object({ semesterIndex: z.number().int(), creditsAllocated: z.number().int() })),
-    type: z.enum(['CORE', 'GENERAL_ELECTIVE', 'TECHNICAL_ELECTIVE', 'LAB', 'CAPSTONE']),
+    type: z.enum(['CORE', 'GENERAL_ELECTIVE', 'TECHNICAL_ELECTIVE', 'LAB']),
     prerequisiteRule: prerequisiteRuleSchema.nullable(),
     corequisites: z.array(z.string()),
     offeredSemesters: z.array(z.enum(['FALL', 'SPRING', 'BOTH'])),

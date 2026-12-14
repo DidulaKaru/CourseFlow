@@ -411,7 +411,7 @@ describe('Recursive Boolean AST Prerequisite Evaluator (CF-103)', () => {
                     { semesterIndex: 2, creditsAllocated: 3 },
                     { semesterIndex: 3, creditsAllocated: 3 },
                 ],
-                type: 'CAPSTONE',
+                type: 'CORE',
                 prerequisiteRule: null,
                 corequisites: [],
                 offeredSemesters: ['FALL'],
